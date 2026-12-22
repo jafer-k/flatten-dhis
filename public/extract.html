@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<title>DHIS2 → flat rows</title>
+<style>
+:root{
+  --bg:#0e1014; --card:#161a21; --card2:#1b2029; --line:#242a35;
+  --fg:#e7eaf1; --muted:#8d95a8; --acc:#5b9dff; --ok:#38c172;
+  --warn:#f2b53b; --bad:#ff8b8b;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--fg);
+  padding-bottom:calc(28px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:contain;
+}
+header{
+  position:sticky;top:0;z-index:20;
+  background:rgba(14,16,20,.92);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  display:flex;align-items:center;gap:8px;
+}
+header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{font-size:11px;color:var(--muted);margin-left:auto;
+  font-variant-numeric:tabular-nums}
+
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  margin:10px;padding:12px;
+}
+.card h2{
+  font-size:11px;text-transform:uppercase;letter-spacing:.9px;
+  color:var(--muted);margin:0 0 10px;font-weight:650;
+}
+
+.de-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:3px 8px;border-radius:99px;font-size:10.5px;
+  background:rgba(91,157,255,.13);color:#a8c8ff;
+  border:1px solid rgba(91,157,255,.22);
+  font-family:var(--mono);margin-right:6px;margin-top:4px;
+}
+.de-chip b{font-weight:700;color:var(--acc);font-family:system-ui,sans-serif;
+  letter-spacing:.3px;text-transform:uppercase;font-size:9.5px}
+
+.pick{
+  display:flex;align-items:center;gap:10px;
+  border:1px dashed var(--line);border-radius:12px;
+  padding:10px 12px;background:var(--card2);cursor:pointer;
+}
+.pick.ok{border-style:solid;border-color:rgba(56,193,114,.5);
+  background:rgba(56,193,114,.07)}
+.pick .num{
+  width:24px;height:24px;flex:0 0 24px;border-radius:8px;
+  display:grid;place-items:center;font-size:11px;font-weight:700;
+  background:#242a35;color:var(--muted);
+}
+.pick.ok .num{background:rgba(56,193,114,.18);color:var(--ok)}
+.pick .txt{flex:1;min-width:0}
+.pick .txt b{display:block;font-size:13px;font-weight:600}
+.pick .txt small{display:block;font-size:11px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .state{font-size:11px;color:var(--muted);flex:0 0 auto}
+.pick.ok .state{color:var(--ok);font-weight:600}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (min-width:420px){.grid{grid-template-columns:repeat(3,1fr)}}
+.tile{
+  background:var(--card2);border:1px solid var(--line);border-radius:10px;
+  padding:10px 11px;
+}
+.tile .v{font-size:18px;font-weight:700;line-height:1.15;
+  font-variant-numeric:tabular-nums}
+.tile .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.5px;margin-top:3px}
+.tile.total{border-color:rgba(91,157,255,.35);background:rgba(91,157,255,.08)}
+.tile.total .v{color:var(--acc)}
+
+.btn{
+  height:40px;padding:0 14px;border-radius:10px;border:1px solid transparent;
+  font-size:13px;font-weight:650;cursor:pointer;
+  background:var(--acc);color:#07101f;transition:.15s;
+  width:100%;
+}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.ghost{background:var(--card2);color:var(--fg);border-color:var(--line)}
+
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow .btn{flex:1;min-width:120px}
+
+.preview-wrap{
+  overflow:auto;-webkit-overflow-scrolling:touch;
+  border-radius:10px;border:1px solid var(--line);background:var(--card2);
+  max-height:360px;
+}
+table.preview-tab{width:100%;border-collapse:collapse;font-size:11px}
+table.preview-tab th{
+  text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;
+  color:var(--muted);font-weight:650;padding:6px 9px;
+  background:var(--card2);border-bottom:1px solid var(--line);
+  position:sticky;top:0;white-space:nowrap;
+}
+table.preview-tab td{
+  padding:4px 9px;border-bottom:1px solid #1a1f27;
+  vertical-align:middle;
+}
+table.preview-tab tr:last-child td{border-bottom:0}
+table.preview-tab td.num{color:#9cc0ff;font-variant-numeric:tabular-nums;text-align:right}
+table.preview-tab td.str{font-family:var(--mono);font-size:10px;color:var(--muted)}
+
+.err{color:var(--bad);font-size:12px;margin-top:8px}
+.hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+
+#toast{
+  position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));
+  transform:translate(-50%,14px);z-index:50;
+  background:#222b38;color:#e7eaf1;border:1px solid #313b4c;
+  padding:9px 16px;border-radius:99px;font-size:12.5px;font-weight:600;
+  opacity:0;pointer-events:none;transition:.22s;white-space:nowrap;
+  max-width:calc(100vw - 40px);text-align:center;overflow:hidden;
+  text-overflow:ellipsis;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DHIS2 → flat rows</h1>
+  <span class="sub" id="badge">ready</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Data elements in scope</h2>
+    <div>
+      <span class="de-chip"><b>tested</b>E14TYCezs1R</span>
+      <span class="de-chip"><b>positive</b>OXLcTuDDuox</span>
+    </div>
+    <div class="hint">Every other dataElement is dropped silently.</div>
+  </section>
+
+  <section class="card">
+    <h2>1 · DHIS2 export</h2>
+    <label class="pick" id="pickDhis">
+      <input type="file" accept=".json,application/json" hidden>
+      <span class="num">1</span>
+      <span class="txt"><b>export.json</b><small>dataValueSets</small></span>
+      <span class="state">Choose</span>
+    </label>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card" id="summaryCard" hidden>
+    <h2>2 · Summary</h2>
+    <div id="stats"></div>
+  </section>
+
+  <section class="card" id="previewCard" hidden>
+    <h2>3 · Preview</h2>
+    <div id="preview"></div>
+  </section>
+
+  <section class="card" id="downloadCard" hidden>
+    <h2>4 · Download</h2>
+    <div class="btnrow">
+      <button class="btn" id="dlJsonBtn" type="button">JSON</button>
+      <button class="btn ghost" id="dlCsvBtn" type="button">CSV</button>
+      <button class="btn ghost" id="dlExcelBtn" type="button">Excel</button>
+    </div>
+    <div class="hint" id="downloadInfo"></div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script type="module">
+import {
+  extractFromFile,
+  downloadRows,
+  summarizeExtract,
+  TESTED_DE,
+  POSITIVE_DE,
+} from './extract.js';
+
+const $ = (s) => document.querySelector(s);
+const fmt = (n) => Number(n).toLocaleString('en-US');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let rows = [];
+let processing = false;
+
+async function handleFile(file) {
+  if (processing) return;
+  processing = true;
+  $('#err').textContent = '';
+  $('#badge').textContent = 'reading…';
+
+  try {
+    rows = await extractFromFile(file, {
+      onProgress: (p) => {
+        $('#badge').textContent = Math.round(p * 100) + '%';
+      },
+    });
+
+    if (!rows.length) {
+      $('#err').textContent = 'No matching rows — file had no dataValues for the in-scope dataElements.';
+      $('#badge').textContent = '0 rows';
+      hideResults();
+      return;
+    }
+
+    renderSummary();
+    renderPreview();
+    showResults();
+
+    $('#badge').textContent = fmt(rows.length) + ' rows';
+  } catch (e) {
+    console.error(e);
+    $('#err').textContent = 'Parse failed: ' + e.message;
+    $('#badge').textContent = 'error';
+    hideResults();
+  } finally {
+    processing = false;
+  }
+}
+
+function hideResults() {
+  $('#summaryCard').hidden = true;
+  $('#previewCard').hidden = true;
+  $('#downloadCard').hidden = true;
+}
+
+function showResults() {
+  $('#summaryCard').hidden = false;
+  $('#previewCard').hidden = false;
+  $('#downloadCard').hidden = false;
+  $('#downloadInfo').textContent =
+    fmt(rows.length) + ' row' + (rows.length === 1 ? '' : 's') +
+    ' · columns: oid, period, tested, positive';
+}
+
+function renderSummary() {
+  const s = summarizeExtract(rows);
+
+  const tile = (label, value, cls) =>
+    `<div class="tile ${cls || ''}"><div class="v">${value}</div><div class="l">${label}</div></div>`;
+
+  let h = '<div class="grid">';
+  h += tile('Rows', fmt(s.rowCount), 'total');
+  h += tile('Unique oids', fmt(s.uniqueOids), '');
+  h += tile('Periods', fmt(s.uniquePeriods), '');
+  h += tile('With tested', fmt(s.withTested), '');
+  h += tile('With positive', fmt(s.withPositive), '');
+  h += tile('Total tested', fmt(s.totalTested), '');
+  h += '</div>';
+
+  $('#stats').innerHTML = h;
+}
+
+function renderPreview() {
+  const shown = rows.slice(0, 200);
+
+  let h = '<div class="preview-wrap"><table class="preview-tab">';
+  h += '<thead><tr><th>#</th><th>oid</th><th>period</th><th>tested</th><th>positive</th></tr></thead><tbody>';
+
+  shown.forEach((r, i) => {
+    h += '<tr>';
+    h += `<td class="num">${i + 1}</td>`;
+    h += `<td class="str">${esc(r.oid)}</td>`;
+    h += `<td class="str">${esc(r.period)}</td>`;
+    h += `<td class="num">${r.tested   === null ? '—' : fmt(r.tested)}</td>`;
+    h += `<td class="num">${r.positive === null ? '—' : fmt(r.positive)}</td>`;
+    h += '</tr>';
+  });
+
+  h += '</tbody></table></div>';
+
+  if (rows.length > shown.length) {
+    h += `<div class="hint" style="margin-top:8px">Showing first ${fmt(shown.length)} of ${fmt(rows.length)} rows — downloads include all.</div>`;
+  }
+
+  $('#preview').innerHTML = h;
+}
+
+/* ---------- file picker ---------- */
+const pick = $('#pickDhis');
+const input = pick.querySelector('input');
+
+input.addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+
+  $('#err').textContent = '';
+  pick.classList.add('ok');
+  pick.querySelector('small').textContent = file.name;
+  pick.querySelector('.state').textContent = '✓';
+
+  await handleFile(file);
+});
+
+/* ---------- download buttons ---------- */
+function doDownload(format) {
+  if (!rows.length) return;
+  try {
+    downloadRows(rows, { format, filename: 'flat-rows' });
+    toast('Downloading flat-rows.' + (format === 'json' ? 'json' : format === 'csv' ? 'csv' : 'xls'));
+  } catch (e) {
+    toast('Download failed: ' + e.message);
+  }
+}
+
+$('#dlJsonBtn').addEventListener('click', () => doDownload('json'));
+$('#dlCsvBtn').addEventListener('click', () => doDownload('csv'));
+$('#dlExcelBtn').addEventListener('click', () => doDownload('excel'));
+
+/* ---------- toast ---------- */
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+</script>
+
+</body>
+</html>

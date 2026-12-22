@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Facility Flattener</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --surface: #fff; --surface-2: #f0f2f5;
+      --border: #e3e6ea; --text: #14171a; --text-muted: #5b6570;
+      --primary: #2563eb; --primary-hover: #1d4ed8; --primary-soft: #e6efff;
+      --success: #15803d; --success-soft: #e6f6ec;
+      --danger: #b91c1c; --danger-soft: #fdecec;
+      --warning: #b45309;
+      --private: #7c3aed; --private-soft: #f3e8ff;
+      --radius-sm: 8px;
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0e12; --surface: #14181d; --surface-2: #1c2127;
+        --border: #262d36; --text: #e6edf3; --text-muted: #8b95a1;
+        --primary: #3b82f6; --primary-hover: #60a5fa; --primary-soft: #172a4a;
+        --success: #4ade80; --success-soft: #0f2a1a;
+        --danger: #f87171; --danger-soft: #3a1414;
+        --warning: #fbbf24;
+        --private: #a78bfa; --private-soft: #2a1f4a;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { height: 100%; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      height: 100vh;
+      height: 100dvh;
+      max-width: 900px;
+      margin: 0 auto;
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .app-header {
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 6px;
+      padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .logo {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: linear-gradient(135deg, var(--primary), #7c3aed);
+      display: grid; place-items: center;
+      color: #fff; font-weight: 700; font-size: 13px;
+      flex-shrink: 0;
+    }
+    .header-text { flex: 1; min-width: 0; overflow: hidden; }
+    .app-header h1 { font-size: 14px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+    .app-header p  { margin: 0; font-size: 10px; color: var(--text-muted);
+                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .header-btn {
+      appearance: none; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text);
+      font: inherit; font-size: 11px; font-weight: 600;
+      padding: 6px 10px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap;
+      min-height: 32px; flex-shrink: 0;
+    }
+    .header-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .header-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .header-btn[hidden] { display: none; }
+
+    .app-main {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .app-footer {
+      flex-shrink: 0;
+      padding: 6px 10px max(6px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .card-title {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .04em; color: var(--text-muted); margin: 0 0 6px;
+    }
+
+    .dropzone {
+      position: relative;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 6px;
+      padding: 20px 12px;
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      color: var(--text-muted);
+      text-align: center; cursor: pointer;
+      transition: border-color .15s, background .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dropzone:hover, .dropzone:focus-within,
+    .dropzone.dragover { border-color: var(--primary); background: var(--primary-soft); }
+    .dropzone .icon {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: var(--surface); border: 1px solid var(--border);
+      display: grid; place-items: center; color: var(--primary);
+    }
+    .dropzone .icon svg { width: 15px; height: 15px; }
+    .dropzone .dz-title { font-weight: 600; color: var(--text); font-size: 12px; }
+    .dropzone .dz-hint  { font-size: 10px; }
+    .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    @media (min-width: 640px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat {
+      background: var(--surface-2); border-radius: var(--radius-sm);
+      padding: 6px 8px;
+    }
+    .stat .label {
+      font-size: 9px; text-transform: uppercase; letter-spacing: .05em;
+      color: var(--text-muted); margin-bottom: 2px;
+    }
+    .stat .value {
+      font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
+    }
+
+    .chip-label {
+      font-size: 9px; text-transform: uppercase; letter-spacing: .05em;
+      color: var(--text-muted); margin-top: 6px; margin-bottom: 2px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip {
+      padding: 3px 7px; border-radius: 999px;
+      background: var(--surface-2); font-size: 10px;
+      display: inline-flex; gap: 4px; align-items: center;
+      color: var(--text-muted);
+    }
+    .chip b { color: var(--text); font-variant-numeric: tabular-nums; }
+    .chip.own-public  { background: var(--success-soft); color: var(--success); }
+    .chip.own-public b  { color: var(--success); }
+    .chip.own-private { background: var(--private-soft); color: var(--private); }
+    .chip.own-private b { color: var(--private); }
+    .chip.own-other   { background: var(--surface-2); color: var(--text-muted); }
+    .chip.own-other b   { color: var(--text); }
+
+    .validation-banner {
+      display: flex; gap: 8px; align-items: flex-start;
+      padding: 8px 10px; border-radius: var(--radius-sm);
+      font-size: 11px; line-height: 1.35;
+      margin-bottom: 6px;
+    }
+    .validation-banner.ok  { background: var(--success-soft); color: var(--success); }
+    .validation-banner.err { background: var(--danger-soft);  color: var(--danger); }
+    .validation-banner .vb-icon { flex-shrink: 0; font-weight: 700; font-size: 13px; line-height: 1; }
+    .validation-banner .vb-body strong { font-weight: 700; }
+    .validation-banner .vb-notes { margin-top: 4px; font-size: 10px; opacity: .85; }
+    .validation-banner .vb-notes div { margin-top: 1px; }
+
+    .recon-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    @media (min-width: 640px) { .recon-grid { grid-template-columns: repeat(4, 1fr); } }
+    .recon-cell {
+      background: var(--surface-2); border-radius: var(--radius-sm);
+      padding: 6px 8px; display: flex; flex-direction: column; gap: 1px;
+    }
+    .recon-cell .rl {
+      font-size: 9px; text-transform: uppercase; letter-spacing: .05em;
+      color: var(--text-muted);
+    }
+    .recon-cell .rv {
+      font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+    }
+    .recon-cell.hi .rv  { color: var(--primary); }
+    .recon-cell.ok .rv  { color: var(--success); }
+    .recon-cell.err .rv { color: var(--danger); }
+
+    .search-wrap { margin-bottom: 6px; }
+    .search-wrap input {
+      width: 100%; font: inherit; font-size: 12px;
+      padding: 7px 10px; min-height: 36px;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface-2); color: var(--text);
+    }
+    .search-wrap input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+    .table-wrap {
+      overflow: auto; -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      max-height: 50vh;
+    }
+    table.preview-table { border-collapse: collapse; width: 100%; font-size: 11px; }
+    .preview-table thead th {
+      position: sticky; top: 0; z-index: 2;
+      background: var(--surface-2);
+      font-weight: 600; font-size: 10px;
+      text-transform: uppercase; letter-spacing: .03em;
+      color: var(--text-muted);
+      padding: 6px 8px; text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .preview-table tbody td {
+      padding: 5px 8px; white-space: nowrap;
+      border-bottom: 1px solid var(--border);
+    }
+    .preview-table tbody tr:last-child td { border-bottom: none; }
+    .preview-table tbody tr:hover td { background: var(--surface-2); }
+
+    .oid-cell {
+      font-family: var(--mono); font-size: 10px;
+      color: var(--primary); cursor: pointer; user-select: none;
+    }
+    .oid-cell:hover { text-decoration: underline; }
+    .oid-cell.copied { background: var(--success-soft) !important; color: var(--success); }
+
+    .empty-row td {
+      text-align: center; color: var(--text-muted);
+      padding: 16px; font-style: italic;
+    }
+
+    .pagination {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; margin-top: 6px;
+    }
+    .pagination .btn-page {
+      appearance: none; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      font: inherit; font-size: 11px; font-weight: 600;
+      padding: 6px 12px; border-radius: var(--radius-sm);
+      cursor: pointer; min-height: 36px; transition: background .15s;
+    }
+    .pagination .btn-page:hover:not(:disabled) { background: var(--surface-2); }
+    .pagination .btn-page:disabled { opacity: .4; cursor: not-allowed; }
+    .pagination .page-info {
+      font-size: 11px; color: var(--text-muted);
+      font-variant-numeric: tabular-nums; text-align: center;
+    }
+
+    .btn {
+      appearance: none; border: 1px solid var(--primary);
+      background: var(--primary); color: #fff;
+      font: inherit; font-size: 13px; font-weight: 600;
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      cursor: pointer; width: 100%; min-height: 40px;
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; transition: background .15s, transform .05s;
+    }
+    .btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn svg { width: 14px; height: 14px; }
+
+    .btn-outline {
+      appearance: none; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      font: inherit; font-size: 12px; font-weight: 600;
+      padding: 8px 12px; border-radius: var(--radius-sm);
+      cursor: pointer; width: 100%; min-height: 36px;
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; transition: background .15s, border-color .15s;
+    }
+    .btn-outline:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .btn-outline:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-outline svg { width: 14px; height: 14px; }
+
+    .dup-info {
+      margin-top: 6px;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .error {
+      background: var(--danger-soft); color: var(--danger);
+      border-radius: var(--radius-sm); padding: 8px 10px;
+      font-size: 11px; margin-top: 6px;
+    }
+    .error:empty { display: none; }
+
+    .l4-list { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+    .l4-list-title {
+      font-size: 10px; font-weight: 600; letter-spacing: .03em;
+      text-transform: uppercase; color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .l4-item {
+      display: flex; flex-direction: column; gap: 1px;
+      padding: 5px 7px; background: var(--surface-2);
+      border-radius: var(--radius-sm); font-size: 10.5px;
+    }
+    .l4-item .l4-name { font-weight: 600; font-size: 11px; }
+    .l4-item .l4-meta {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      color: var(--text-muted); font-size: 10px;
+    }
+    .l4-item .l4-oid {
+      font-family: var(--mono); font-size: 10px;
+      color: var(--primary); cursor: pointer; user-select: none;
+    }
+    .l4-item .l4-oid:hover { text-decoration: underline; }
+    .l4-item .l4-oid.copied {
+      background: var(--success-soft); color: var(--success);
+      border-radius: 3px; padding: 0 3px;
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="logo">CSV</div>
+    <div class="header-text">
+      <h1>Facility Flattener</h1>
+      <p>Upload JSON → flat CSV · client-side</p>
+    </div>
+    <button id="type-btn" class="header-btn" type="button" hidden>Classify</button>
+    <button id="ownership-btn" class="header-btn" type="button" hidden>Ownership</button>
+  </header>
+
+  <main class="app-main">
+    <!-- 1 · Upload -->
+    <div class="card">
+      <div class="card-title">1 · Upload</div>
+      <label class="dropzone" id="dropzone" for="file">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </span>
+        <span class="dz-title" id="dz-title">Tap to choose a file</span>
+        <span class="dz-hint" id="dz-hint">or drag &amp; drop — .json only</span>
+        <input type="file" id="file" accept=".json,application/json"
+               aria-label="Choose JSON file">
+      </label>
+      <div class="error" id="error" role="alert"></div>
+    </div>
+
+    <!-- 2 · Validation -->
+    <div class="card" id="validation-card" hidden>
+      <div class="card-title">2 · Validation</div>
+      <div id="validation-banner" class="validation-banner"></div>
+      <div class="recon-grid" id="recon-grid"></div>
+    </div>
+
+    <!-- 3 · Summary -->
+    <div class="card" id="stats-card" hidden>
+      <div class="card-title">3 · Summary</div>
+      <div class="stats-grid">
+        <div class="stat"><div class="label">Facilities</div><div class="value" id="stat-total">—</div></div>
+        <div class="stat"><div class="label">Zones</div><div class="value" id="stat-zones">—</div></div>
+        <div class="stat"><div class="label">Woredas</div><div class="value" id="stat-woredas">—</div></div>
+        <div class="stat"><div class="label">Types</div><div class="value" id="stat-types">—</div></div>
+      </div>
+      <div class="chip-label">By type</div>
+      <div class="chips" id="type-chips"></div>
+      <div class="chip-label">By ownership</div>
+      <div class="chips" id="ownership-chips"></div>
+    </div>
+
+    <!-- 4 · Periods -->
+    <div class="card" id="duplicate-card" hidden>
+      <div class="card-title">4 · Periods</div>
+      <button id="duplicate-btn" class="btn-outline" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="14" height="14" rx="2" ry="2"/>
+          <path d="M7 21h12a2 2 0 0 0 2-2V7"/>
+        </svg>
+        <span id="duplicate-label">Duplicate × 11 periods</span>
+      </button>
+      <div class="dup-info" id="dup-info"></div>
+    </div>
+
+    <!-- 5 · Preview -->
+    <div class="card" id="preview-card" hidden>
+      <div class="card-title">5 · Preview</div>
+      <div class="search-wrap">
+        <input type="search" id="search"
+               placeholder="Search oid, facility, woreda, zone, type, ownership, period…"
+               aria-label="Search table">
+      </div>
+      <div class="table-wrap">
+        <table class="preview-table" id="preview-table">
+          <thead><tr id="preview-head"></tr></thead>
+          <tbody id="preview-body"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button class="btn-page" id="prev" type="button">← Prev</button>
+        <span class="page-info" id="page-info">—</span>
+        <button class="btn-page" id="next" type="button">Next →</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <button class="btn" id="download" type="button" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      <span id="download-label">Download facilities.csv</span>
+    </button>
+  </footer>
+
+  <script type="module">
+    import {
+      COLUMNS, flattenToRows, summarize, downloadCsv,
+    } from './flatten.js';
+    import { countNodes, reconcile } from './validate.js';
+    import { prepopulateOwnership, createOwnershipModal } from './ownership.js';
+    import { createTypeModal, countOthers } from './type.js';
+    import {
+      PERIODS, duplicateForPeriods, isDuplicated, distinctPeriods,
+    } from './duplicate.js';
+    
+    // import { downloadRows } from './download.js';
+    // downloadRows(rows, { format: 'json', filename: 'facilities' });
+
+    const $ = (id) => document.getElementById(id);
+    const el = {
+      file:            $('file'),
+      dropzone:        $('dropzone'),
+      dzTitle:         $('dz-title'),
+      dzHint:          $('dz-hint'),
+      error:           $('error'),
+      ownershipBtn:    $('ownership-btn'),
+      typeBtn:         $('type-btn'),
+
+      validationCard:  $('validation-card'),
+      validationBanner:$('validation-banner'),
+      reconGrid:       $('recon-grid'),
+
+      statsCard:       $('stats-card'),
+      statTotal:       $('stat-total'),
+      statZones:       $('stat-zones'),
+      statWoredas:     $('stat-woredas'),
+      statTypes:       $('stat-types'),
+      typeChips:       $('type-chips'),
+      ownershipChips:  $('ownership-chips'),
+
+      duplicateCard:   $('duplicate-card'),
+      duplicateBtn:    $('duplicate-btn'),
+      duplicateLabel:  $('duplicate-label'),
+      dupInfo:         $('dup-info'),
+
+      previewCard:     $('preview-card'),
+      search:          $('search'),
+      previewHead:     $('preview-head'),
+      previewBody:     $('preview-body'),
+      prev:            $('prev'),
+      next:            $('next'),
+      pageInfo:        $('page-info'),
+
+      download:        $('download'),
+      downloadLabel:   $('download-label'),
+    };
+
+    const PAGE_SIZE = 25;
+    let rows = [];
+    let filtered = [];
+    let page = 0;
+
+    const esc = (s) => String(s).replace(/[&<>"']/g, c =>
+      ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const fmt = (n) => Number(n).toLocaleString();
+
+    // Dedupe by oid — used to feed modals with a clean facility list even
+    // after duplication. Returns references (not clones), so modal mutations
+    // are visible in `rows`.
+    function uniqueRows(list) {
+      const seen = new Set();
+      const out = [];
+      for (const r of list) {
+        if (seen.has(r.oid)) continue;
+        seen.add(r.oid);
+        out.push(r);
+      }
+      return out;
+    }
+
+    // ── Modals ──────────────────────────────────────────────────
+    // Both work on `rows` via uniqueRows when opened. onUpdate syncs the
+    // change to every duplicate of the same oid so post-duplication edits
+    // stay consistent across all periods.
+    const ownershipModal = createOwnershipModal({
+      onUpdate: ({ row, newOwnership }) => {
+        for (const r of rows) {
+          if (r.oid === row.oid && r.Ownership !== newOwnership) {
+            r.Ownership = newOwnership;
+          }
+        }
+        applyFilter(el.search.value);
+        renderOwnershipChips();
+      },
+    });
+
+    const typeModal = createTypeModal({
+      onUpdate: ({ row, newType, newOwnership, ownershipChanged }) => {
+        for (const r of rows) {
+          if (r.oid !== row.oid) continue;
+          if (r.Type !== newType) r.Type = newType;
+          if (ownershipChanged && r.Ownership !== newOwnership) {
+            r.Ownership = newOwnership;
+          }
+        }
+        renderStats();
+        applyFilter(el.search.value);
+      },
+    });
+
+    function resetState() {
+      ownershipModal.close();
+      typeModal.close();
+      rows = [];
+      filtered = [];
+      page = 0;
+      el.error.textContent = '';
+      el.validationCard.hidden = true;
+      el.statsCard.hidden = true;
+      el.duplicateCard.hidden = true;
+      el.previewCard.hidden = true;
+      el.search.value = '';
+      el.typeChips.innerHTML = '';
+      el.ownershipChips.innerHTML = '';
+      el.previewBody.innerHTML = '';
+      el.reconGrid.innerHTML = '';
+      el.validationBanner.innerHTML = '';
+      el.validationBanner.className = 'validation-banner';
+      el.download.disabled = true;
+      el.downloadLabel.textContent = 'Download facilities.csv';
+      el.ownershipBtn.hidden = true;
+      el.typeBtn.hidden = true;
+      el.duplicateBtn.disabled = true;
+    }
+
+    // ── Validation ──────────────────────────────────────────────
+    function renderValidation(stats, report) {
+      const cls = report.matches ? 'ok' : 'err';
+      const icon = report.matches ? '✓' : '✗';
+      const headline = report.matches
+        ? `Validation passed — flatten produced <strong>${fmt(report.actualFlattenRows)}</strong> rows, matching the hierarchy prediction.`
+        : `Validation mismatch — flatten produced <strong>${fmt(report.actualFlattenRows)}</strong> rows, but the hierarchy predicts <strong>${fmt(report.predictedFlattenRows)}</strong> (difference: <strong>${report.difference > 0 ? '+' : ''}${fmt(report.difference)}</strong>).`;
+
+      const notesHtml = report.notes.length
+        ? `<div class="vb-notes">${report.notes
+              .map(n => `<div>${esc(n)}</div>`).join('')}</div>`
+        : '';
+
+      const l4 = report.level4FacilityLikeList || [];
+      const l4Html = l4.length
+        ? `
+          <div class="l4-list">
+            <div class="l4-list-title">
+              ${fmt(l4.length)} level-4 facility-like woreda(s) included:
+            </div>
+            ${l4.map(x => `
+              <div class="l4-item">
+                <span class="l4-name">${esc(x.name)}</span>
+                <span class="l4-meta">
+                  ${x.zone   ? `<span>Zone: ${esc(x.zone)}</span>`     : ''}
+                  ${x.region ? `<span>Region: ${esc(x.region)}</span>` : ''}
+                  <span>oid: <span class="l4-oid" data-oid="${esc(x.oid)}">${esc(x.oid)}</span></span>
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        `
+        : '';
+
+      el.validationBanner.className = `validation-banner ${cls}`;
+      el.validationBanner.innerHTML = `
+        <span class="vb-icon" aria-hidden="true">${icon}</span>
+        <div class="vb-body">
+          <div>${headline}</div>
+          ${notesHtml}
+          ${l4Html}
+        </div>
+      `;
+
+      const cells = [
+        { label: 'L5 no children', value: stats.level5NoChildren,      cls: 'hi'  },
+        { label: 'L6 total',       value: stats.level6Total,           cls: 'hi'  },
+        { label: 'Predicted rows', value: stats.predictedFlattenCount, cls: ''    },
+        { label: 'Actual rows',    value: report.actualFlattenRows,
+          cls: report.matches ? 'ok' : 'err' },
+      ];
+      el.reconGrid.innerHTML = cells.map(c => `
+        <div class="recon-cell ${c.cls}">
+          <span class="rl">${esc(c.label)}</span>
+          <span class="rv">${fmt(c.value)}</span>
+        </div>
+      `).join('');
+    }
+
+    // ── Stats ───────────────────────────────────────────────────
+    function renderStats() {
+      const s = summarize(rows);
+      // Show UNIQUE facilities (by oid), not row count — rows grow after
+      // duplication but the facility count stays the same.
+      const uniqueFacilities = new Set(rows.map(r => r.oid)).size;
+      el.statTotal.textContent   = fmt(uniqueFacilities);
+      el.statZones.textContent   = fmt(s.uniqueZones);
+      el.statWoredas.textContent = fmt(s.uniqueWoredas);
+      el.statTypes.textContent   = fmt(s.distinctTypes);
+
+      const entries = Object.entries(s.typeBreakdown)
+        .sort((a, b) => b[1] - a[1]);
+      el.typeChips.innerHTML = entries
+        .map(([type, n]) =>
+          `<span class="chip"><b>${fmt(n)}</b> ${esc(type)}</span>`)
+        .join('');
+
+      renderOwnershipChips();
+      updateClassifyButton();
+    }
+
+    function renderOwnershipChips() {
+      const counts = { Public: 0, Private: 0, Other: 0 };
+      for (const row of rows) {
+        const v = row.Ownership;
+        if (v === 'Public')       counts.Public++;
+        else if (v === 'Private') counts.Private++;
+        else                      counts.Other++;
+      }
+      const defs = [
+        { label: 'Public',  n: counts.Public,  cls: 'own-public'  },
+        { label: 'Private', n: counts.Private, cls: 'own-private' },
+        { label: 'Other',   n: counts.Other,   cls: 'own-other'   },
+      ];
+      el.ownershipChips.innerHTML = defs
+        .map(d => `<span class="chip ${d.cls}"><b>${fmt(d.n)}</b> ${esc(d.label)}</span>`)
+        .join('');
+    }
+
+    function updateClassifyButton() {
+      if (!rows.length) { el.typeBtn.hidden = true; return; }
+      el.typeBtn.hidden = false;
+      const n = countOthers(rows);
+      el.typeBtn.textContent = n > 0 ? `Classify (${n})` : 'Classify';
+    }
+
+    // ── Duplicate card state ────────────────────────────────────
+    function renderDuplicateCard() {
+      if (!rows.length) {
+        el.duplicateCard.hidden = true;
+        return;
+      }
+      el.duplicateCard.hidden = false;
+
+      if (isDuplicated(rows)) {
+        const periods = distinctPeriods(rows);
+        el.duplicateBtn.disabled = true;
+        el.duplicateLabel.textContent = `Duplicated × ${periods.length} periods`;
+        el.dupInfo.textContent =
+          `Periods: ${periods.join(', ')} · Rows: ${fmt(rows.length)}`;
+      } else {
+        const unique = new Set(rows.map(r => r.oid)).size;
+        el.duplicateBtn.disabled = false;
+        el.duplicateLabel.textContent = `Duplicate × ${PERIODS.length} periods`;
+        el.dupInfo.textContent =
+          `Will create ${fmt(unique)} × ${PERIODS.length} = ${fmt(unique * PERIODS.length)} rows`;
+      }
+    }
+
+    // ── Table ───────────────────────────────────────────────────
+    function renderHeader() {
+      el.previewHead.innerHTML = COLUMNS
+        .map(c => `<th scope="col">${esc(c)}</th>`)
+        .join('');
+    }
+
+    function renderTable() {
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (page >= totalPages) page = totalPages - 1;
+      if (page < 0) page = 0;
+
+      const start = page * PAGE_SIZE;
+      const end = Math.min(start + PAGE_SIZE, total);
+      const slice = filtered.slice(start, end);
+
+      if (slice.length === 0) {
+        el.previewBody.innerHTML =
+          `<tr class="empty-row"><td colspan="${COLUMNS.length}">No matching rows</td></tr>`;
+      } else {
+        el.previewBody.innerHTML = slice.map(row => {
+          const cells = COLUMNS.map(col => {
+            if (col === 'oid') {
+              return `<td class="oid-cell" title="Click to copy">${esc(row.oid || '')}</td>`;
+            }
+            return `<td>${esc(row[col] || '')}</td>`;
+          }).join('');
+          return `<tr>${cells}</tr>`;
+        }).join('');
+      }
+
+      el.pageInfo.textContent = total === 0
+        ? 'No rows'
+        : `${fmt(start + 1)}–${fmt(end)} of ${fmt(total)}`;
+      el.prev.disabled = page === 0;
+      el.next.disabled = page >= totalPages - 1;
+    }
+
+    // ── Search ──────────────────────────────────────────────────
+    function applyFilter(query) {
+      const q = (query || '').trim().toLowerCase();
+      if (!q) {
+        filtered = rows.slice();
+      } else {
+        filtered = rows.filter(r =>
+          (r.oid       || '').toLowerCase().includes(q) ||
+          (r.Facility  || '').toLowerCase().includes(q) ||
+          (r.Woreda    || '').toLowerCase().includes(q) ||
+          (r.Zone      || '').toLowerCase().includes(q) ||
+          (r.Type      || '').toLowerCase().includes(q) ||
+          (r.Ownership || '').toLowerCase().includes(q) ||
+          (r.Period    || '').toLowerCase().includes(q)
+        );
+      }
+      page = 0;
+      renderTable();
+    }
+
+    // ── File handler ────────────────────────────────────────────
+    async function handleFile(file) {
+      resetState();
+      el.dzTitle.textContent = file.name;
+      el.dzHint.textContent  = 'Reading…';
+
+      try {
+        const text = await file.text();
+        let root;
+        try {
+          root = JSON.parse(text);
+        } catch (e) {
+          throw new Error(`Invalid JSON in ${file.name}: ${e.message}`);
+        }
+
+        rows = flattenToRows(root);
+        prepopulateOwnership(rows);
+
+        const stats  = countNodes(root);
+        const report = reconcile(root, rows);
+
+        if (rows.length === 0) {
+          el.error.textContent = 'No facilities found in the uploaded JSON.';
+          el.dzTitle.textContent = 'Tap to choose a file';
+          el.dzHint.textContent  = 'or drag & drop — .json only';
+          return;
+        }
+
+        renderValidation(stats, report);
+        renderStats();
+        renderHeader();
+        renderDuplicateCard();
+        filtered = rows.slice();
+        page = 0;
+        renderTable();
+
+        el.validationCard.hidden = false;
+        el.statsCard.hidden = false;
+        el.previewCard.hidden = false;
+        el.ownershipBtn.hidden = false;
+        el.typeBtn.hidden = false;
+        el.download.disabled = false;
+        el.downloadLabel.textContent =
+          `Download facilities.csv (${fmt(rows.length)} rows)`;
+        el.dzHint.textContent = 'or drag & drop — .json only';
+      } catch (e) {
+        el.error.textContent = e.message;
+        el.dzTitle.textContent = 'Tap to choose a file';
+        el.dzHint.textContent  = 'or drag & drop — .json only';
+      }
+    }
+
+    // ── Wire: file input ────────────────────────────────────────
+    el.file.addEventListener('change', () => {
+      const f = el.file.files?.[0];
+      if (f) {
+        handleFile(f).finally(() => { el.file.value = ''; });
+      }
+    });
+
+    // ── Wire: drag & drop ───────────────────────────────────────
+    ['dragenter', 'dragover'].forEach((ev) =>
+      el.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add('dragover');
+      })
+    );
+    ['dragleave', 'drop'].forEach((ev) =>
+      el.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove('dragover');
+      })
+    );
+    el.dropzone.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleFile(f);
+    });
+
+    // ── Wire: search ────────────────────────────────────────────
+    el.search.addEventListener('input', () => applyFilter(el.search.value));
+
+    // ── Wire: pagination ────────────────────────────────────────
+    el.prev.addEventListener('click', () => {
+      if (page > 0) { page--; renderTable(); }
+    });
+    el.next.addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (page < totalPages - 1) { page++; renderTable(); }
+    });
+
+    // ── Wire: modals ────────────────────────────────────────────
+    el.ownershipBtn.addEventListener('click', () => {
+      if (!rows.length) return;
+      ownershipModal.open(uniqueRows(rows));
+    });
+
+    el.typeBtn.addEventListener('click', () => {
+      if (!rows.length) return;
+      typeModal.open(uniqueRows(rows));
+    });
+
+    // ── Wire: duplicate ─────────────────────────────────────────
+    el.duplicateBtn.addEventListener('click', () => {
+      if (!rows.length) return;
+      try {
+        rows = duplicateForPeriods(rows);
+        renderStats();
+        renderDuplicateCard();
+        applyFilter(el.search.value);
+        el.downloadLabel.textContent =
+          `Download facilities.csv (${fmt(rows.length)} rows)`;
+      } catch (e) {
+        el.error.textContent = e.message;
+      }
+    });
+
+    // ── Wire: oid click-to-copy ─────────────────────────────────
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('.oid-cell, .l4-oid');
+      if (!target) return;
+      const text = target.dataset.oid || target.textContent;
+      if (!text) return;
+      navigator.clipboard?.writeText(text).then(() => {
+        target.classList.add('copied');
+        setTimeout(() => target.classList.remove('copied'), 800);
+      }).catch(() => {/* clipboard blocked — silent */});
+    });
+
+    // ── Wire: download ──────────────────────────────────────────
+    // `rows` is live; all modals and the duplicator mutate/rebind the same
+    // array, so the exported CSV always reflects the final state.
+    el.download.addEventListener('click', () => {
+      if (!rows.length) return;
+      downloadCsv(rows, 'facilities.csv');
+    });
+  </script>
+
+
+<!-- lookup usage -->
+<!--
+<script>
+import {
+  updateByOid, updateTestedPositive, updateTested, updatePositive,
+  countMatches, validate, summaryByPeriod,
+} from './lookup.js';
+
+// After duplication, 11 rows per facility. Fill values for one facility, one period:
+updateTestedPositive(rows, 'GU31KziPbk5', '201711', { Tested: 42, Positive: 3 });
+
+// Batch across many facilities for the same period:
+updateTestedPositive(rows, ['GU31KziPbk5', 'hWqdkylFpuo'], '201712',
+                     { Tested: 50, Positive: 5 });
+
+// Just Tested for all facilities in one period? Loop over unique oids:
+const oids = [...new Set(rows.map(r => r.oid))];
+updateTested(rows, oids, '201802', 100);
+
+// Correction: bump Positive up on one row:
+updatePositive(rows, 'GU31KziPbk5', '201711', 4);
+
+// Pre-duplication: assign Period + values to a fresh facility:
+updateByOid(rows, 'GU31KziPbk5',
+            { Period: '201711', Tested: 42, Positive: 3 });
+
+// Preview how many rows will be touched before committing:
+const n = countMatches(rows, ['GU31KziPbk5', 'hWqdkylFpuo'], { period: '201711' });
+
+// Sanity-check the dataset after edits:
+const errors = validate(rows);            // [{ oid, Period, message }, …]
+const perPeriod = summaryByPeriod(rows);  // { '201711': { tested: {…}, positive: {…} }, … }
+</script>
+-->
+</body>
+</html>
