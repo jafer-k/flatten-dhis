@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9">
+<title>Excel preview — SouthWest-Malaria</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #fff;
+  --border: #e3e6ea;
+  --text: #14171a;
+  --text-muted: #5b6570;
+
+  /* Excel palette — matches download.js */
+  --navy:       #1F4E78;
+  --navy-deep:  #0F2E4F;
+  --green:      #16A34A;
+  --purple:     #9333EA;
+  --zebra:      #F8FAFC;
+  --total-bg:   #E3E8EF;
+  --hairline:   #D1D5DB;
+
+  /* Excel Table (TableStyleMedium2) */
+  --table-header:     #4472C4;
+  --table-header-dk:  #2F5597;
+  --table-band:       #D9E1F2;
+  --table-border:     #8EA9DB;
+
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: ui-monospace, "Consolas", SFMono-Regular, Menlo, monospace;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  padding: 10px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+}
+.app-header .logo {
+  width: 30px; height: 30px;
+  border-radius: 7px;
+  background: #217346;   /* Excel green */
+  color: #fff;
+  display: grid; place-items: center;
+  font-weight: 800;
+  font-size: 14px;
+  flex-shrink: 0;
+  letter-spacing: -1px;
+}
+.app-header h1 { margin: 0; font-size: 14px; font-weight: 650; }
+.app-header p  { margin: 0; font-size: 11px; color: var(--text-muted); }
+
+main {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* Sheet tabs — Excel's bottom tabs moved to top for mobile */
+.sheet-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sheet-tabs::-webkit-scrollbar { display: none; }
+
+.sheet-tab {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2, #f0f2f5);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 12px 8px;
+  border-radius: 8px 8px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 3px solid transparent;
+  transition: background .12s, color .12s;
+}
+.sheet-tab:hover { color: var(--navy); }
+.sheet-tab::before {
+  content: '';
+  width: 9px; height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.sheet-tab[data-color="navy"]::before   { background: var(--navy); }
+.sheet-tab[data-color="green"]::before  { background: var(--green); }
+.sheet-tab[data-color="purple"]::before { background: var(--purple); }
+.sheet-tab.active {
+  background: #fff;
+  border-color: var(--border);
+  border-bottom-color: var(--navy);
+  color: var(--navy);
+}
+.sheet-tab[data-color="green"].active  { border-bottom-color: var(--green);  color: var(--green); }
+.sheet-tab[data-color="purple"].active { border-bottom-color: var(--purple); color: var(--purple); }
+
+/* Sheet panels */
+.sheet {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sheet[hidden] { display: none; }
+
+.sheet-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  background: #fff;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Base tables */
+table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+  min-width: 720px;   /* horizontal scroll on mobile */
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  text-align: left;
+  padding: 8px 10px;
+  font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+}
+tbody td {
+  padding: 7px 10px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hairline);
+}
+tbody tr:last-child td { border-bottom: none; }
+
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.center, th.center { text-align: center; }
+
+/* ── Sheet 1 · SouthWest-Malaria ─────────────────────── */
+.sheet-main-table thead th {
+  background: var(--navy);
+  color: #fff;
+  border-bottom: 2px solid var(--navy-deep);
+  height: 26px;
+  padding-left: 12px;
+}
+.sheet-main-table tbody td:first-child { padding-left: 12px; }
+.sheet-main-table tbody tr { height: 18px; }
+.sheet-main-table tbody tr:nth-child(odd)  { background: var(--zebra); }
+.sheet-main-table tbody tr:nth-child(even) { background: #fff; }
+.sheet-main-table tbody tr:hover { background: #eef2f7; }
+.sheet-main-table td.facility { font-weight: 700; }
+.sheet-main-table td.period {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-align: center;
+  color: #3d4f63;
+  letter-spacing: .3px;
+}
+
+/* ── Sheet 2 · Table  (Excel TableStyleMedium2) ──────── */
+.sheet-table-table {
+  border: 1px solid var(--table-border);
+}
+.sheet-table-table thead th {
+  background: var(--table-header);
+  color: #fff;
+  border-bottom: 2px solid var(--table-header-dk);
+  position: relative;
+  padding-right: 26px;
+  height: 26px;
+}
+.sheet-table-table thead th .filter {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.28);
+  display: grid;
+  place-items: center;
+  font-size: 8px;
+  color: #fff;
+  line-height: 1;
+}
+.sheet-table-table tbody tr:nth-child(odd)  { background: #fff; }
+.sheet-table-table tbody tr:nth-child(even) { background: var(--table-band); }
+.sheet-table-table tbody tr:hover           { background: #B4C7E7; }
+.sheet-table-table td.facility { font-weight: 700; }
+.sheet-table-table td.period {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-align: center;
+  color: #2F5597;
+}
+
+/* ── Sheet 3 · Pivot ─────────────────────────────────── */
+.pivot-container {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pivot-block {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pivot-title {
+  padding: 10px 12px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.pivot-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pivot-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+}
+.pivot-table thead th {
+  background: var(--navy);
+  color: #fff;
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-top: 1px solid var(--navy-deep);
+  border-bottom: 1px solid var(--navy-deep);
+  position: static;
+  height: 22px;
+  white-space: nowrap;
+}
+.pivot-table thead th:first-child { padding-left: 12px; }
+.pivot-table thead th.num    { text-align: right; }
+.pivot-table thead th.center { text-align: center; }
+
+.pivot-table tbody td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+}
+.pivot-table tbody td:first-child { padding-left: 12px; }
+.pivot-table tbody td.num    { text-align: right; font-variant-numeric: tabular-nums; }
+.pivot-table tbody td.center { text-align: center; }
+
+.pivot-table tbody tr.total td {
+  background: var(--total-bg);
+  font-weight: 700;
+  border-top: 2px solid var(--navy);
+  border-bottom: 2px solid var(--navy);
+}
+.pivot-table td.pos-scale {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.footer-info {
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo">X</div>
+  <div>
+    <h1>Excel preview</h1>
+    <p>facilities.xlsx · 3 sheets</p>
+  </div>
+</header>
+
+<nav class="sheet-tabs" role="tablist">
+  <button class="sheet-tab active" data-color="navy"   data-sheet="main"  role="tab" aria-selected="true">SouthWest-Malaria</button>
+  <button class="sheet-tab"        data-color="green"  data-sheet="table" role="tab" aria-selected="false">Table</button>
+  <button class="sheet-tab"        data-color="purple" data-sheet="pivot" role="tab" aria-selected="false">Pivot</button>
+</nav>
+
+<main>
+  <section class="sheet" id="sheet-main">
+    <div class="sheet-scroll">
+      <table class="sheet-main-table" id="main-table"></table>
+    </div>
+  </section>
+
+  <section class="sheet" id="sheet-table" hidden>
+    <div class="sheet-scroll">
+      <table class="sheet-table-table" id="table-table"></table>
+    </div>
+  </section>
+
+  <section class="sheet" id="sheet-pivot" hidden>
+    <div class="sheet-scroll">
+      <div class="pivot-container" id="pivot-container"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer-info" id="footer-info"></footer>
+
+<script>
+'use strict';
+
+const COLUMNS = ['Zone', 'Woreda', 'Facility', 'Type', 'Ownership', 'Period', 'Tested', 'Positive'];
+
+const ROWS = [
+  // Bench Sheko Zone
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Gacheb Health Center',       Type:'Health Center', Ownership:'Public',  Period:'201711', Tested:1705, Positive:1149 },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Gacheb Health Center',       Type:'Health Center', Ownership:'Public',  Period:'201712', Tested:1634, Positive:884  },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Gacheb Health Center',       Type:'Health Center', Ownership:'Public',  Period:'201802', Tested:1289, Positive:661  },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Gacheb Health Center',       Type:'Health Center', Ownership:'Public',  Period:'201803', Tested:1450, Positive:720  },
+  { Zone:'Bench Sheko Zone', Woreda:'Bita Woreda',                    Facility:'Biftu Health Center',        Type:'Health Center', Ownership:'Public',  Period:'201711', Tested:980,  Positive:512  },
+  { Zone:'Bench Sheko Zone', Woreda:'Bita Woreda',                    Facility:'Biftu Health Center',        Type:'Health Center', Ownership:'Public',  Period:'201712', Tested:1020, Positive:498  },
+  { Zone:'Bench Sheko Zone', Woreda:'Bita Woreda',                    Facility:'Biftu Health Center',        Type:'Health Center', Ownership:'Public',  Period:'201802', Tested:890,  Positive:410  },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Mizan Primary Hospital',     Type:'Hospital',      Ownership:'Public',  Period:'201711', Tested:2450, Positive:1480 },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Mizan Primary Hospital',     Type:'Hospital',      Ownership:'Public',  Period:'201712', Tested:2310, Positive:1352 },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Mizan Primary Hospital',     Type:'Hospital',      Ownership:'Public',  Period:'201802', Tested:2180, Positive:1120 },
+  { Zone:'Bench Sheko Zone', Woreda:'Gura Ferda',                     Facility:'Aroge Berhane Health Post',  Type:'Health Post',   Ownership:'Public',  Period:'201711', Tested:320,  Positive:145  },
+  { Zone:'Bench Sheko Zone', Woreda:'Gura Ferda',                     Facility:'Aroge Berhane Health Post',  Type:'Health Post',   Ownership:'Public',  Period:'201712', Tested:298,  Positive:130  },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Zemach Medium Clinic',       Type:'Clinic',        Ownership:'Private', Period:'201711', Tested:245,  Positive:118  },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Zemach Medium Clinic',       Type:'Clinic',        Ownership:'Private', Period:'201712', Tested:220,  Positive:95   },
+  { Zone:'Bench Sheko Zone', Woreda:'Mizan Aman Town Administration', Facility:'Zemach Medium Clinic',       Type:'Clinic',        Ownership:'Private', Period:'201802', Tested:198,  Positive:88   },
+  // Dawro Zone
+  { Zone:'Dawro Zone',       Woreda:'Tarcha Town',                    Facility:'Tarcha General Hospital',    Type:'Hospital',      Ownership:'Public',  Period:'201711', Tested:3120, Positive:1820 },
+  { Zone:'Dawro Zone',       Woreda:'Tarcha Town',                    Facility:'Tarcha General Hospital',    Type:'Hospital',      Ownership:'Public',  Period:'201712', Tested:2980, Positive:1690 },
+  { Zone:'Dawro Zone',       Woreda:'Tarcha Town',                    Facility:'Tarcha General Hospital',    Type:'Hospital',      Ownership:'Public',  Period:'201802', Tested:2780, Positive:1450 },
+  { Zone:'Dawro Zone',       Woreda:'Tarcha Town',                    Facility:'Tarcha General Hospital',    Type:'Hospital',      Ownership:'Public',  Period:'201803', Tested:2890, Positive:1520 },
+  { Zone:'Dawro Zone',       Woreda:'Gesa Town',                      Facility:'Gesa Health Center',         Type:'Health Center', Ownership:'Public',  Period:'201711', Tested:890,  Positive:420  },
+  { Zone:'Dawro Zone',       Woreda:'Gesa Town',                      Facility:'Gesa Health Center',         Type:'Health Center', Ownership:'Public',  Period:'201712', Tested:830,  Positive:385  },
+  { Zone:'Dawro Zone',       Woreda:'Isara Woreda',                   Facility:'Dali Health Center',         Type:'Health Center', Ownership:'Public',  Period:'201711', Tested:720,  Positive:310  },
+  { Zone:'Dawro Zone',       Woreda:'Isara Woreda',                   Facility:'Dali Health Center',         Type:'Health Center', Ownership:'Public',  Period:'201802', Tested:650,  Positive:285  },
+  { Zone:'Dawro Zone',       Woreda:'Tarcha Town',                    Facility:'Dr. Mulatu Medium Clinic',   Type:'Clinic',        Ownership:'Private', Period:'201711', Tested:310,  Positive:142  },
+  { Zone:'Dawro Zone',       Woreda:'Tarcha Town',                    Facility:'Dr. Mulatu Medium Clinic',   Type:'Clinic',        Ownership:'Private', Period:'201712', Tested:285,  Positive:118  },
+];
+
+const fmt = (n) => Number(n).toLocaleString('en-US');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
+  (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+/* ── Sheets 1 & 2 — data tables ──────────────────────── */
+function renderDataTable(tableId, isTableSheet) {
+  const table = document.getElementById(tableId);
+
+  // Sort: Zone → Woreda → Facility → Period (reads naturally in the sheet)
+  const sorted = [...ROWS].sort((a, b) => {
+    for (const k of ['Zone', 'Woreda', 'Facility', 'Period']) {
+      if (a[k] !== b[k]) return String(a[k]).localeCompare(String(b[k]));
+    }
+    return 0;
+  });
+
+  // Header
+  let head = '<thead><tr>';
+  for (const col of COLUMNS) {
+    const isNum = col === 'Tested' || col === 'Positive';
+    const isCenter = col === 'Period';
+    const cls = isNum ? 'num' : isCenter ? 'center' : '';
+    const filter = isTableSheet ? '<span class="filter" aria-hidden="true">▼</span>' : '';
+    head += `<th scope="col" class="${cls}">${esc(col)}${filter}</th>`;
+  }
+  head += '</tr></thead>';
+
+  // Body
+  let body = '<tbody>';
+  for (const r of sorted) {
+    body += '<tr>';
+    for (const col of COLUMNS) {
+      const v = r[col];
+      let cls = '';
+      let content = '';
+
+      if (col === 'Facility') {
+        cls = 'facility';
+        content = esc(v);
+      } else if (col === 'Period') {
+        cls = 'period';
+        content = esc(v);
+      } else if (col === 'Tested' || col === 'Positive') {
+        cls = 'num';
+        content = fmt(v);
+      } else {
+        content = esc(v);
+      }
+
+      body += `<td class="${cls}">${content}</td>`;
+    }
+    body += '</tr>';
+  }
+  body += '</tbody>';
+
+  table.innerHTML = head + body;
+}
+
+/* ── Sheet 3 — Pivot ─────────────────────────────────── */
+function aggregateOLD(rows, keyFn) {
+  const map = new Map();
+  for (const r of rows) {
+    const k = keyFn(r);
+    if (!map.has(k)) map.set(k, { tested: 0, positive: 0, count: 0 });
+    const g = map.get(k);
+    g.tested   += Number(r.Tested)   || 0;
+    g.positive += Number(r.Positive) || 0;
+    g.count++;
+  }
+  return map;
+}
+
+function aggregate(rows, keyFn) {
+  const map = new Map();
+  for (const r of rows) {
+    const k = keyFn(r);
+    if (!map.has(k)) map.set(k, { tested: 0, positive: 0 });
+    const g = map.get(k);
+    g.tested   += Number(r.Tested)   || 0;
+    g.positive += Number(r.Positive) || 0;
+  }
+  return map;
+}
+
+
+function hexLerp(a, b, t) {
+  const ah = a.replace('#', ''), bh = b.replace('#', '');
+  const ar = parseInt(ah.slice(0, 2), 16), ag = parseInt(ah.slice(2, 4), 16), ab = parseInt(ah.slice(4, 6), 16);
+  const br = parseInt(bh.slice(0, 2), 16), bg = parseInt(bh.slice(2, 4), 16), bb = parseInt(bh.slice(4, 6), 16);
+  const r  = Math.round(ar + (br - ar) * t);
+  const g  = Math.round(ag + (bg - ag) * t);
+  const bl = Math.round(ab + (bb - ab) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+
+/** 3-stop scale: light green → light yellow → light red. */
+function colorForRatio(ratio) {
+  if (ratio <= 0.5) return hexLerp('#DCFCE7', '#FEFFC4', ratio * 2);
+  return hexLerp('#FEFFC4', '#FFC9C9', (ratio - 0.5) * 2);
+}
+
+
+function renderPivot() {
+  const container = document.getElementById('pivot-container');
+  container.innerHTML = '';
+
+  const blocks = [
+    { title: 'By Zone',          header: 'Zone',      key: (r) => r.Zone      || '(unassigned)' },
+    { title: 'By Period',        header: 'Period',    key: (r) => r.Period    || '(none)', center: true },
+    { title: 'By Ownership',     header: 'Ownership', key: (r) => r.Ownership || '(unset)' },
+    { title: 'By Facility Type', header: 'Type',      key: (r) => r.Type      || '(other)' },
+  ];
+
+  for (const b of blocks) {
+    const agg = aggregate(ROWS, b.key);
+    const list = [...agg.entries()]
+      .sort((a, c) => c[1].tested - a[1].tested)
+      .map(([k, g]) => ({
+        key: k,
+        tested: g.tested,
+        positive: g.positive,
+        positivity: g.tested ? g.positive / g.tested : 0,
+      }));
+      if (!list.length){
+        continue;
+      }
+
+    const totals = list.reduce(
+      (acc, r) => ({
+        tested:   acc.tested   + r.tested,
+        positive: acc.positive + r.positive,
+      }),
+      { tested: 0, positive: 0 }
+    );
+    const totalPositivity = totals.tested ? totals.positive / totals.tested : 0;
+
+    // Color scale per block: min → green, max → red.
+    const values = list.map(r => r.positivity);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const range = max - min;
+
+    const align = b.center ? 'center' : '';
+
+    let html = `<div class="pivot-title">${esc(b.title)}</div>`;
+    html += '<div class="pivot-table-wrap"><table class="pivot-table">';
+    html += '<thead><tr>';
+    html += `<th class="${align}">${esc(b.header)}</th>`;
+    html += '<th class="num">Tested</th>';
+    html += '<th class="num">Positive</th>';
+    html += '<th class="num">Positivity</th>';
+    html += '</tr></thead><tbody>';
+
+    for (const r of list) {
+      const ratio = range > 0.0001 ? (r.positivity - min) / range : 0.5;
+      const bg = colorForRatio(ratio);
+      const pct = (r.positivity * 100).toFixed(1) + '%';
+      html += '<tr>';
+      html += `<td class="${align}">${esc(r.key)}</td>`;
+      html += `<td class="num">${fmt(r.tested)}</td>`;
+      html += `<td class="num">${fmt(r.positive)}</td>`;
+      html += `<td class="num pos-scale" style="background:${bg}">${pct}</td>`;
+      html += '</tr>';
+    }
+
+    html += '<tr class="total">';
+    html += `<td class="${align}">TOTAL</td>`;
+    html += `<td class="num">${fmt(totals.tested)}</td>`;
+    html += `<td class="num">${fmt(totals.positive)}</td>`;
+    html += `<td class="num">${(totalPositivity * 100).toFixed(1)}%</td>`;
+    html += '</tr>';
+
+    html += '</tbody></table></div>';
+
+    const block = document.createElement('div');
+    block.className = 'pivot-block';
+    block.innerHTML = html;
+    container.appendChild(block);
+  }
+}
+
+/* ── Tabs ────────────────────────────────────────────── */
+function setupTabs() {
+  const tabs = document.querySelectorAll('.sheet-tab');
+  const sheets = document.querySelectorAll('.sheet');
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      sheets.forEach((s) => {
+        s.hidden = s.id !== 'sheet-' + tab.dataset.sheet;
+      });
+    });
+  });
+}
+
+/* ── Init ────────────────────────────────────────────── */
+renderDataTable('main-table', false);
+renderDataTable('table-table', true);
+renderPivot();
+setupTabs();
+
+document.getElementById('footer-info').textContent =
+  `${fmt(ROWS.length)} rows · 8 columns · sheets: SouthWest-Malaria, Table, Pivot`;
+</script>
+
+</body>
+</html>
