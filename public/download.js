@@ -497,6 +497,12 @@ buildBlock('By Facility Type', (r) => r.Type || '(other)',
   pivot.getColumn(3).width = 12;
   pivot.getColumn(4).width = 12;
 
+  // ── Active sheet on open ────────────────────────────────────────
+workbook.views = [{
+  firstSheet: 0,
+  activeTab: 1,
+  visibility: 'visible',
+}];
   // ── Write workbook ──────────────────────────────────────────────
   const buffer = await workbook.xlsx.writeBuffer();
   triggerDownload(
