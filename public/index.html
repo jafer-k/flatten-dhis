@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Facility Flattener</title>
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+  <header class="app-header">
+    <div class="logo">CSV</div>
+    <div class="header-text">
+      <h1>Facility Flattener</h1>
+      <p>Upload JSON → flat CSV · client-side</p>
+    </div>
+    <button id="type-btn" class="header-btn" type="button" hidden>Classify</button>
+    <button id="ownership-btn" class="header-btn" type="button" hidden>Ownership</button>
+  </header>
+
+  <main class="app-main">
+    <nav class="tab-bar" role="tablist">
+      <button class="tab active" type="button" data-panel="panel-flatten" role="tab">Flatten</button>
+      <button class="tab" type="button" data-panel="panel-extract" role="tab">Extract</button>
+      <button class="tab" type="button" data-panel="panel-lookup" role="tab">Lookup</button>
+      <button class="tab" type="button" data-panel="panel-download" role="tab">Download</button>
+    </nav>
+
+    <div class="panels">
+      <!-- ── Panel 1 · Flatten ──────────────────────────────── -->
+      <div class="panel" id="panel-flatten">
+        <!-- 1 · Upload -->
+        <div class="card">
+          <div class="card-title">1 · Upload</div>
+          <label class="dropzone" id="dropzone" for="file">
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </span>
+            <span class="dz-title" id="dz-title">Tap to choose a file</span>
+            <span class="dz-hint" id="dz-hint">or drag &amp; drop — .json only</span>
+            <input type="file" id="file" accept=".json,application/json"
+                   aria-label="Choose JSON file">
+          </label>
+          <div class="error" id="error" role="alert"></div>
+        </div>
+
+        <!-- 2 · Validation -->
+        <div class="card" id="validation-card" hidden>
+          <div class="card-title">2 · Validation</div>
+          <div id="validation-banner" class="validation-banner"></div>
+          <div class="recon-grid" id="recon-grid"></div>
+        </div>
+
+        <!-- 3 · Summary -->
+        <div class="card" id="stats-card" hidden>
+          <div class="card-title">3 · Summary</div>
+          <div class="stats-grid">
+            <div class="stat"><div class="label">Facilities</div><div class="value" id="stat-total">—</div></div>
+            <div class="stat"><div class="label">Zones</div><div class="value" id="stat-zones">—</div></div>
+            <div class="stat"><div class="label">Woredas</div><div class="value" id="stat-woredas">—</div></div>
+            <div class="stat"><div class="label">Types</div><div class="value" id="stat-types">—</div></div>
+          </div>
+          <div class="chip-label">By type</div>
+          <div class="chips" id="type-chips"></div>
+          <div class="chip-label">By ownership</div>
+          <div class="chips" id="ownership-chips"></div>
+        </div>
+
+        <!-- 4 · Periods -->
+        <div class="card" id="duplicate-card" hidden>
+          <div class="card-title">4 · Periods</div>
+          <button id="duplicate-btn" class="btn-outline" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="14" height="14" rx="2" ry="2"/>
+              <path d="M7 21h12a2 2 0 0 0 2-2V7"/>
+            </svg>
+            <span id="duplicate-label">Duplicate × 11 periods</span>
+          </button>
+          <div class="dup-info" id="dup-info"></div>
+        </div>
+
+        <!-- 5 · Preview -->
+        <div class="card" id="preview-card" hidden>
+          <div class="card-title">5 · Preview</div>
+          <div class="search-wrap">
+            <input type="search" id="search"
+                   placeholder="Search oid, facility, woreda, zone, type, ownership, period…"
+                   aria-label="Search table">
+          </div>
+          <div class="table-wrap">
+            <table class="preview-table" id="preview-table">
+              <thead><tr id="preview-head"></tr></thead>
+              <tbody id="preview-body"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <button class="btn-page" id="prev" type="button">← Prev</button>
+            <span class="page-info" id="page-info">—</span>
+            <button class="btn-page" id="next" type="button">Next →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Panel 2 · Extract ──────────────────────────────── -->
+      <div class="panel" id="panel-extract" hidden>
+        <!-- 1 · DHIS2 export -->
+        <div class="card">
+          <div class="card-title">1 · DHIS2 export</div>
+          <label class="dropzone" id="extract-dropzone" for="extract-file">
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </span>
+            <span class="dz-title" id="extract-dz-title">Tap to choose export.json</span>
+            <span class="dz-hint" id="extract-dz-hint">or drag &amp; drop — .json only</span>
+            <input type="file" id="extract-file" accept=".json,application/json"
+                   aria-label="Choose DHIS2 export JSON">
+          </label>
+          <div class="error" id="extract-error" role="alert"></div>
+        </div>
+
+        <!-- 2 · Summary -->
+        <div class="card" id="extract-summary-card" hidden>
+          <div class="card-title">2 · Summary</div>
+          <div class="stats-grid">
+            <div class="stat"><div class="label">Rows</div><div class="value" id="extract-stat-rows">—</div></div>
+            <div class="stat"><div class="label">Oids</div><div class="value" id="extract-stat-oids">—</div></div>
+            <div class="stat"><div class="label">Periods</div><div class="value" id="extract-stat-periods">—</div></div>
+            <div class="stat"><div class="label">Total tested</div><div class="value" id="extract-stat-tested">—</div></div>
+          </div>
+        </div>
+
+        <!-- 3 · Preview -->
+        <div class="card" id="extract-preview-card" hidden>
+          <div class="card-title">3 · Preview</div>
+          <div class="table-wrap">
+            <table class="preview-table" id="extract-preview-table">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">oid</th>
+                  <th scope="col">period</th>
+                  <th scope="col">tested</th>
+                  <th scope="col">positive</th>
+                </tr>
+              </thead>
+              <tbody id="extract-preview-body"></tbody>
+            </table>
+          </div>
+          <div class="dup-info" id="extract-preview-info"></div>
+        </div>
+
+        <!-- 4 · Download -->
+        <div class="card" id="extract-download-card" hidden>
+          <div class="card-title">4 · Download</div>
+          <div class="download-row">
+            <button class="btn-outline" id="extract-dl-json" type="button">JSON</button>
+            <button class="btn-outline" id="extract-dl-csv" type="button">CSV</button>
+            <button class="btn-outline" id="extract-dl-excel" type="button">Excel</button>
+          </div>
+          <div class="dup-info" id="extract-download-info"></div>
+        </div>
+      </div>
+
+<!-- ── Panel 3 · Lookup ───────────────────────────────── -->
+
+<div class="panel" id="panel-lookup" hidden>
+<div class="card" id="lookup-prereq-card" hidden>
+    <div class="card-title">Lookup · prerequisite</div>
+    <div id="lookup-prereq-body"></div>
+  </div>
+
+  <div class="card" id="lookup-summary-card">
+    <div class="card-title">Lookup · summary</div>
+    <div class="stats-grid">
+      <div class="stat"><div class="label">Extract rows</div><div class="value" id="lookup-stat-extract">—</div></div>
+      <div class="stat"><div class="label">Will match</div><div class="value" id="lookup-stat-match">—</div></div>
+      <div class="stat"><div class="label">Unmatched</div><div class="value" id="lookup-stat-unmatched">—</div></div>
+      <div class="stat"><div class="label">Flatten w/ empty T or P</div><div class="value" id="lookup-stat-empty">—</div></div>
+    </div>
+    <div class="lookup-warn" id="lookup-warn" hidden></div>
+    <button class="btn" id="lookup-apply-btn" type="button" disabled style="margin-top:8px">
+      Apply extracted → flatten
+    </button>
+    <div class="lookup-result" id="lookup-result"></div>
+  </div>
+
+  <div class="card" id="lookup-preview-card" hidden>
+    <div class="card-title">Lookup · preview (pending merge)</div>
+    <div class="table-wrap">
+      <table class="preview-table" id="lookup-preview-table">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">oid</th>
+            <th scope="col">period</th>
+            <th scope="col">tested</th>
+            <th scope="col">positive</th>
+            <th scope="col">status</th>
+          </tr>
+        </thead>
+        <tbody id="lookup-preview-body"></tbody>
+      </table>
+    </div>
+    <div class="dup-info" id="lookup-preview-info"></div>
+  </div>
+</div>
+
+<!-- ── Panel 4 · Download ───────────────────────────────── -->
+
+<!-- ── Panel 4 · Download ───────────────────────────────── -->
+
+<div class="panel" id="panel-download" hidden>
+  <div class="card" id="download-summary-card" hidden>
+    <div class="card-title">Final rows · summary</div>
+    <div class="stats-grid">
+      <div class="stat"><div class="label">Rows</div><div class="value" id="dl-stat-rows">—</div></div>
+      <div class="stat"><div class="label">Facilities</div><div class="value" id="dl-stat-facilities">—</div></div>
+      <div class="stat"><div class="label">With Tested</div><div class="value" id="dl-stat-tested">—</div></div>
+      <div class="stat"><div class="label">With Positive</div><div class="value" id="dl-stat-positive">—</div></div>
+    </div>
+  </div>
+
+  <div class="card" id="download-actions-card" hidden>
+    <div class="card-title">Final rows · download</div>
+    <div class="download-row">
+      <button class="btn-outline" id="dl-json" type="button">JSON</button>
+      <button class="btn-outline" id="dl-csv" type="button">CSV</button>
+      <button class="btn-outline" id="dl-excel" type="button">Excel</button>
+    </div>
+    <div class="dup-info" id="dl-download-info"></div>
+  </div>
+
+<div class="card" id="download-preview-card" hidden>
+    <div class="card-title">Final rows · preview</div>
+    <div class="table-wrap">
+      <table class="preview-table" id="download-preview-table">
+        <thead><tr id="download-preview-head"></tr></thead>
+        <tbody id="download-preview-body"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <button class="btn-page" id="dl-prev" type="button">← Prev</button>
+      <span class="page-info" id="dl-page-info">—</span>
+      <button class="btn-page" id="dl-next" type="button">Next →</button>
+    </div>
+    <div class="dup-info" id="download-preview-info"></div>
+  </div>
+
+  <div class="card" id="download-empty-card">
+    <div class="card-title">Final rows</div>
+    <div class="dup-info">Upload a flatten JSON in the Flatten tab first.</div>
+  </div>
+</div>
+
+</div>
+  </main>
+
+  <footer class="app-footer">
+    <button class="btn" id="download" type="button" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      <span id="download-label">Download facilities.csv</span>
+    </button>
+  </footer>
+
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <script type="module">
+    import {
+      COLUMNS, flattenToRows, summarize, downloadCsv,
+    } from './flatten.js';
+    import { countNodes, reconcile } from './validate.js';
+    import { prepopulateOwnership, createOwnershipModal } from './ownership.js';
+    import { createTypeModal, countOthers } from './type.js';
+    import {
+      PERIODS, duplicateForPeriods, isDuplicated, distinctPeriods,
+    } from './duplicate.js';
+    import {
+      extractFromFile, downloadRows, summarizeExtract, toFlattenRecords,
+    } from './extract.js';
+    import { mergeValues } from './lookup.js';
+    import { downloadLast } from './download.js';
+
+
+    const $ = (id) => document.getElementById(id);
+    const el = {
+      file:            $('file'),
+      dropzone:        $('dropzone'),
+      dzTitle:         $('dz-title'),
+      dzHint:          $('dz-hint'),
+      error:           $('error'),
+      ownershipBtn:    $('ownership-btn'),
+      typeBtn:         $('type-btn'),
+
+      validationCard:  $('validation-card'),
+      validationBanner:$('validation-banner'),
+      reconGrid:       $('recon-grid'),
+
+      statsCard:       $('stats-card'),
+      statTotal:       $('stat-total'),
+      statZones:       $('stat-zones'),
+      statWoredas:     $('stat-woredas'),
+      statTypes:       $('stat-types'),
+      typeChips:       $('type-chips'),
+      ownershipChips:  $('ownership-chips'),
+
+      duplicateCard:   $('duplicate-card'),
+      duplicateBtn:    $('duplicate-btn'),
+      duplicateLabel:  $('duplicate-label'),
+      dupInfo:         $('dup-info'),
+
+      previewCard:     $('preview-card'),
+      search:          $('search'),
+      previewHead:     $('preview-head'),
+      previewBody:     $('preview-body'),
+      prev:            $('prev'),
+      next:            $('next'),
+      pageInfo:        $('page-info'),
+
+      download:        $('download'),
+      downloadLabel:   $('download-label'),
+
+      // Extract panel
+      extractFile:           $('extract-file'),
+      extractDropzone:       $('extract-dropzone'),
+      extractDzTitle:        $('extract-dz-title'),
+      extractDzHint:         $('extract-dz-hint'),
+      extractError:          $('extract-error'),
+      extractSummaryCard:    $('extract-summary-card'),
+      extractPreviewCard:    $('extract-preview-card'),
+      extractDownloadCard:   $('extract-download-card'),
+      extractStatRows:       $('extract-stat-rows'),
+      extractStatOids:       $('extract-stat-oids'),
+      extractStatPeriods:    $('extract-stat-periods'),
+      extractStatTested:     $('extract-stat-tested'),
+      extractPreviewBody:    $('extract-preview-body'),
+      extractPreviewInfo:    $('extract-preview-info'),
+      extractDlJson:         $('extract-dl-json'),
+      extractDlCsv:          $('extract-dl-csv'),
+      extractDlExcel:        $('extract-dl-excel'),
+      extractDownloadInfo:   $('extract-download-info'),
+
+// Lookup panel
+lookupSummaryCard: $('lookup-summary-card'),
+  lookupPreviewCard: $('lookup-preview-card'),
+  lookupStatExtract: $('lookup-stat-extract'),
+  lookupStatMatch: $('lookup-stat-match'),
+  lookupStatUnmatched: $('lookup-stat-unmatched'),
+  lookupStatEmpty: $('lookup-stat-empty'),
+  lookupWarn: $('lookup-warn'),
+  lookupApplyBtn: $('lookup-apply-btn'),
+  lookupResult: $('lookup-result'),
+  lookupPreviewBody: $('lookup-preview-body'),
+  lookupPreviewInfo: $('lookup-preview-info'),
+  
+  lookupPrereqCard: $('lookup-prereq-card'),
+  lookupPrereqBody: $('lookup-prereq-body'),
+  // Download panel
+dlSummaryCard: $('download-summary-card'),
+  dlPreviewCard: $('download-preview-card'),
+  dlEmptyCard: $('download-empty-card'),
+  dlStatRows: $('dl-stat-rows'),
+  dlStatFacilities: $('dl-stat-facilities'),
+  dlStatTested: $('dl-stat-tested'),
+  dlStatPositive: $('dl-stat-positive'),
+  dlPreviewHead: $('download-preview-head'),
+  dlPreviewBody: $('download-preview-body'),
+  dlPreviewInfo: $('download-preview-info'),
+  dlPrev: $('dl-prev'),
+  dlNext: $('dl-next'),
+  dlPageInfo: $('dl-page-info'),
+  
+  dlActionsCard: $('download-actions-card'),
+  dlJson: $('dl-json'),
+  dlCsv: $('dl-csv'),
+  dlExcel: $('dl-excel'),
+  dlDownloadInfo: $('dl-download-info'),
+    };
+
+let dlPage = 0;
+const DL_PAGE_SIZE = 25;
+
+    const PAGE_SIZE = 25;
+    let rows = [];
+    let filtered = [];
+    let page = 0;
+
+    // Extraction state (independent of the flatten state above).
+    let extractedRows = [];
+    let extracting = false;
+
+    const esc = (s) => String(s).replace(/[&<>"']/g, c =>
+      ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const fmt = (n) => Number(n).toLocaleString();
+
+    // ── Tabs ────────────────────────────────────────────────────
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.panel');
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const targetId = tab.dataset.panel;
+        tabs.forEach(t => t.classList.toggle('active', t === tab));
+        panels.forEach(p => { p.hidden = p.id !== targetId; });
+        if (targetId === 'panel-lookup') updateLookupPanel();
+        if (targetId === 'panel-download') renderDownloadPanel();
+        
+      });
+    });
+    
+
+    // Dedupe by oid — used to feed modals with a clean facility list even
+    // after duplication. Returns references (not clones), so modal mutations
+    // are visible in `rows`.
+    function uniqueRows(list) {
+      const seen = new Set();
+      const out = [];
+      for (const r of list) {
+        if (seen.has(r.oid)) continue;
+        seen.add(r.oid);
+        out.push(r);
+      }
+      return out;
+    }
+
+    // ── Modals ──────────────────────────────────────────────────
+    const ownershipModal = createOwnershipModal({
+      onUpdate: ({ row, newOwnership }) => {
+        for (const r of rows) {
+          if (r.oid === row.oid && r.Ownership !== newOwnership) {
+            r.Ownership = newOwnership;
+          }
+        }
+        applyFilter(el.search.value);
+        renderOwnershipChips();
+        renderDownloadPanel();
+      },
+    });
+
+    const typeModal = createTypeModal({
+      onUpdate: ({ row, newType, newOwnership, ownershipChanged }) => {
+        for (const r of rows) {
+          if (r.oid !== row.oid) continue;
+          if (r.Type !== newType) r.Type = newType;
+          if (ownershipChanged && r.Ownership !== newOwnership) {
+            r.Ownership = newOwnership;
+          }
+        }
+        renderStats();
+        applyFilter(el.search.value);
+        renderDownloadPanel();
+      },
+    });
+
+    function resetState() {
+      ownershipModal.close();
+      typeModal.close();
+      rows = [];
+      filtered = [];
+      page = 0;
+      el.error.textContent = '';
+      el.validationCard.hidden = true;
+      el.statsCard.hidden = true;
+      el.duplicateCard.hidden = true;
+      el.previewCard.hidden = true;
+      el.search.value = '';
+      el.typeChips.innerHTML = '';
+      el.ownershipChips.innerHTML = '';
+      el.previewBody.innerHTML = '';
+      el.reconGrid.innerHTML = '';
+      el.validationBanner.innerHTML = '';
+      el.validationBanner.className = 'validation-banner';
+      el.download.disabled = true;
+      el.downloadLabel.textContent = 'Download facilities.csv';
+      el.ownershipBtn.hidden = true;
+      el.typeBtn.hidden = true;
+      el.duplicateBtn.disabled = true;
+    }
+
+    // ── Validation ──────────────────────────────────────────────
+    function renderValidation(stats, report) {
+      const cls = report.matches ? 'ok' : 'err';
+      const icon = report.matches ? '✓' : '✗';
+      const headline = report.matches
+        ? `Validation passed — flatten produced <strong>${fmt(report.actualFlattenRows)}</strong> rows, matching the hierarchy prediction.`
+        : `Validation mismatch — flatten produced <strong>${fmt(report.actualFlattenRows)}</strong> rows, but the hierarchy predicts <strong>${fmt(report.predictedFlattenRows)}</strong> (difference: <strong>${report.difference > 0 ? '+' : ''}${fmt(report.difference)}</strong>).`;
+
+      const notesHtml = report.notes.length
+        ? `<div class="vb-notes">${report.notes
+              .map(n => `<div>${esc(n)}</div>`).join('')}</div>`
+        : '';
+
+      const l4 = report.level4FacilityLikeList || [];
+      const l4Html = l4.length
+        ? `
+          <div class="l4-list">
+            <div class="l4-list-title">
+              ${fmt(l4.length)} level-4 facility-like woreda(s) included:
+            </div>
+            ${l4.map(x => `
+              <div class="l4-item">
+                <span class="l4-name">${esc(x.name)}</span>
+                <span class="l4-meta">
+                  ${x.zone   ? `<span>Zone: ${esc(x.zone)}</span>`     : ''}
+                  ${x.region ? `<span>Region: ${esc(x.region)}</span>` : ''}
+                  <span>oid: <span class="l4-oid" data-oid="${esc(x.oid)}">${esc(x.oid)}</span></span>
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        `
+        : '';
+
+      el.validationBanner.className = `validation-banner ${cls}`;
+      el.validationBanner.innerHTML = `
+        <span class="vb-icon" aria-hidden="true">${icon}</span>
+        <div class="vb-body">
+          <div>${headline}</div>
+          ${notesHtml}
+          ${l4Html}
+        </div>
+      `;
+
+      const cells = [
+        { label: 'L5 no children', value: stats.level5NoChildren,      cls: 'hi'  },
+        { label: 'L6 total',       value: stats.level6Total,           cls: 'hi'  },
+        { label: 'Predicted rows', value: stats.predictedFlattenCount, cls: ''    },
+        { label: 'Actual rows',    value: report.actualFlattenRows,
+          cls: report.matches ? 'ok' : 'err' },
+      ];
+      el.reconGrid.innerHTML = cells.map(c => `
+        <div class="recon-cell ${c.cls}">
+          <span class="rl">${esc(c.label)}</span>
+          <span class="rv">${fmt(c.value)}</span>
+        </div>
+      `).join('');
+    }
+
+    // ── Stats ───────────────────────────────────────────────────
+    function renderStats() {
+      const s = summarize(rows);
+      const uniqueFacilities = new Set(rows.map(r => r.oid)).size;
+      el.statTotal.textContent   = fmt(uniqueFacilities);
+      el.statZones.textContent   = fmt(s.uniqueZones);
+      el.statWoredas.textContent = fmt(s.uniqueWoredas);
+      el.statTypes.textContent   = fmt(s.distinctTypes);
+
+      const entries = Object.entries(s.typeBreakdown)
+        .sort((a, b) => b[1] - a[1]);
+      el.typeChips.innerHTML = entries
+        .map(([type, n]) =>
+          `<span class="chip"><b>${fmt(n)}</b> ${esc(type)}</span>`)
+        .join('');
+
+      renderOwnershipChips();
+      updateClassifyButton();
+    }
+
+    function renderOwnershipChips() {
+      const counts = { Public: 0, Private: 0, Other: 0 };
+      for (const row of rows) {
+        const v = row.Ownership;
+        if (v === 'Public')       counts.Public++;
+        else if (v === 'Private') counts.Private++;
+        else                      counts.Other++;
+      }
+      const defs = [
+        { label: 'Public',  n: counts.Public,  cls: 'own-public'  },
+        { label: 'Private', n: counts.Private, cls: 'own-private' },
+        { label: 'Other',   n: counts.Other,   cls: 'own-other'   },
+      ];
+      el.ownershipChips.innerHTML = defs
+        .map(d => `<span class="chip ${d.cls}"><b>${fmt(d.n)}</b> ${esc(d.label)}</span>`)
+        .join('');
+    }
+
+    function updateClassifyButton() {
+      if (!rows.length) { el.typeBtn.hidden = true; return; }
+      el.typeBtn.hidden = false;
+      const n = countOthers(rows);
+      el.typeBtn.textContent = n > 0 ? `Classify (${n})` : 'Classify';
+    }
+
+    // ── Duplicate card state ────────────────────────────────────
+    function renderDuplicateCard() {
+      if (!rows.length) {
+        el.duplicateCard.hidden = true;
+        return;
+      }
+      el.duplicateCard.hidden = false;
+
+      if (isDuplicated(rows)) {
+        const periods = distinctPeriods(rows);
+        el.duplicateBtn.disabled = true;
+        el.duplicateLabel.textContent = `Duplicated × ${periods.length} periods`;
+        el.dupInfo.textContent =
+          `Periods: ${periods.join(', ')} · Rows: ${fmt(rows.length)}`;
+      } else {
+        const unique = new Set(rows.map(r => r.oid)).size;
+        el.duplicateBtn.disabled = false;
+        el.duplicateLabel.textContent = `Duplicate × ${PERIODS.length} periods`;
+        el.dupInfo.textContent =
+          `Will create ${fmt(unique)} × ${PERIODS.length} = ${fmt(unique * PERIODS.length)} rows`;
+      }
+    }
+
+    // ── Table ───────────────────────────────────────────────────
+    function renderHeader() {
+      el.previewHead.innerHTML = COLUMNS
+        .map(c => `<th scope="col">${esc(c)}</th>`)
+        .join('');
+    }
+
+    function renderTable() {
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (page >= totalPages) page = totalPages - 1;
+      if (page < 0) page = 0;
+
+      const start = page * PAGE_SIZE;
+      const end = Math.min(start + PAGE_SIZE, total);
+      const slice = filtered.slice(start, end);
+
+      if (slice.length === 0) {
+        el.previewBody.innerHTML =
+          `<tr class="empty-row"><td colspan="${COLUMNS.length}">No matching rows</td></tr>`;
+      } else {
+        el.previewBody.innerHTML = slice.map(row => {
+          const cells = COLUMNS.map(col => {
+            if (col === 'oid') {
+              return `<td class="oid-cell" title="Click to copy">${esc(row.oid || '')}</td>`;
+            }
+            return `<td>${esc(row[col] || '')}</td>`;
+          }).join('');
+          return `<tr>${cells}</tr>`;
+        }).join('');
+      }
+
+      el.pageInfo.textContent = total === 0
+        ? 'No rows'
+        : `${fmt(start + 1)}–${fmt(end)} of ${fmt(total)}`;
+      el.prev.disabled = page === 0;
+      el.next.disabled = page >= totalPages - 1;
+    }
+
+    // ── Search ──────────────────────────────────────────────────
+    function applyFilter(query) {
+      const q = (query || '').trim().toLowerCase();
+      if (!q) {
+        filtered = rows.slice();
+      } else {
+        filtered = rows.filter(r =>
+          (r.oid       || '').toLowerCase().includes(q) ||
+          (r.Facility  || '').toLowerCase().includes(q) ||
+          (r.Woreda    || '').toLowerCase().includes(q) ||
+          (r.Zone      || '').toLowerCase().includes(q) ||
+          (r.Type      || '').toLowerCase().includes(q) ||
+          (r.Ownership || '').toLowerCase().includes(q) ||
+          (r.Period    || '').toLowerCase().includes(q)
+        );
+      }
+      page = 0;
+      renderTable();
+    }
+
+    // ── Flatten file handler ────────────────────────────────────
+    async function handleFile(file) {
+      resetState();
+      el.dzTitle.textContent = file.name;
+      el.dzHint.textContent  = 'Reading…';
+
+      try {
+        const text = await file.text();
+        let root;
+        try {
+          root = JSON.parse(text);
+        } catch (e) {
+          throw new Error(`Invalid JSON in ${file.name}: ${e.message}`);
+        }
+
+        rows = flattenToRows(root);
+        prepopulateOwnership(rows);
+
+        const stats  = countNodes(root);
+        const report = reconcile(root, rows);
+
+        if (rows.length === 0) {
+          el.error.textContent = 'No facilities found in the uploaded JSON.';
+          el.dzTitle.textContent = 'Tap to choose a file';
+          el.dzHint.textContent  = 'or drag & drop — .json only';
+          return;
+        }
+
+        renderValidation(stats, report);
+        renderStats();
+        renderHeader();
+        renderDuplicateCard();
+        filtered = rows.slice();
+        page = 0;
+        renderTable();
+
+        el.validationCard.hidden = false;
+        el.statsCard.hidden = false;
+        el.previewCard.hidden = false;
+        el.ownershipBtn.hidden = false;
+        el.typeBtn.hidden = false;
+        el.download.disabled = false;
+        el.downloadLabel.textContent =
+          `Download facilities.csv (${fmt(rows.length)} rows)`;
+        el.dzHint.textContent = 'or drag & drop — .json only';
+
+        updateLookupPanel();
+        renderDownloadPanel();
+      } catch (e) {
+        el.error.textContent = e.message;
+        el.dzTitle.textContent = 'Tap to choose a file';
+        el.dzHint.textContent  = 'or drag & drop — .json only';
+      }
+    }
+
+    // ── Extract panel ───────────────────────────────────────────
+    function hideExtractCards() {
+      el.extractSummaryCard.hidden = true;
+      el.extractPreviewCard.hidden = true;
+      el.extractDownloadCard.hidden = true;
+    }
+    function showExtractCards() {
+      el.extractSummaryCard.hidden = false;
+      el.extractPreviewCard.hidden = false;
+      el.extractDownloadCard.hidden = false;
+    }
+
+    async function handleExtractFile(file) {
+      if (extracting) return;
+      extracting = true;
+      el.extractError.textContent = '';
+
+      try {
+        extractedRows = await extractFromFile(file, {
+          onProgress: (p) => {
+            el.extractDzHint.textContent = `reading… ${Math.round(p * 100)}%`;
+          },
+        });
+
+        if (!extractedRows.length) {
+          el.extractError.textContent =
+            'No matching rows — no dataValues for the in-scope dataElements.';
+          hideExtractCards();
+          updateLookupPanel();
+          return;
+        }
+
+        renderExtractSummary();
+        renderExtractPreview();
+        showExtractCards();
+        updateLookupPanel();
+      } catch (e) {
+        console.error(e);
+        el.extractError.textContent = 'Parse failed: ' + e.message;
+        hideExtractCards();
+      } finally {
+        extracting = false;
+        el.extractDzHint.textContent = 'or drag & drop — .json only';
+      }
+    }
+
+    function renderExtractSummary() {
+      const s = summarizeExtract(extractedRows);
+      el.extractStatRows.textContent    = fmt(s.rowCount);
+      el.extractStatOids.textContent    = fmt(s.uniqueOids);
+      el.extractStatPeriods.textContent = fmt(s.uniquePeriods);
+      el.extractStatTested.textContent  = fmt(s.totalTested);
+    }
+
+    function renderExtractPreview() {
+      const shown = extractedRows.slice(0, 200);
+      let html = '';
+      for (let i = 0; i < shown.length; i++) {
+        const r = shown[i];
+        html += '<tr>';
+        html += `<td>${i + 1}</td>`;
+        html += `<td>${esc(r.oid)}</td>`;
+        html += `<td>${esc(r.period)}</td>`;
+        html += `<td>${r.tested   === null ? '—' : fmt(r.tested)}</td>`;
+        html += `<td>${r.positive === null ? '—' : fmt(r.positive)}</td>`;
+        html += '</tr>';
+      }
+      el.extractPreviewBody.innerHTML =
+        html || '<tr class="empty-row"><td colspan="5">No rows</td></tr>';
+      el.extractPreviewInfo.textContent = extractedRows.length > shown.length
+        ? `Showing first ${fmt(shown.length)} of ${fmt(extractedRows.length)} rows — downloads include all.`
+        : '';
+    }
+
+    function doExtractDownload(format) {
+      if (!extractedRows.length) return;
+      try {
+        downloadRows(extractedRows, { format, filename: 'flat-rows' });
+        const ext = format === 'json' ? 'json' : format === 'csv' ? 'csv' : 'xls';
+        el.extractDownloadInfo.textContent =
+          `Downloaded flat-rows.${ext} (${fmt(extractedRows.length)} rows)`;
+      } catch (e) {
+        el.extractError.textContent = 'Download failed: ' + e.message;
+      }
+    }
+
+// ── Lookup panel ────────────────────────────────────────────
+
+/**
+ * Build the merge plan: for every extract row, find the flatten target(s)
+ * and decide its status. Also count flatten rows still missing Tested or
+ * Positive, so the user can see how much work remains.
+ */
+function buildLookupPlan() {
+  const flattenIndex = new Map();
+  for (const r of rows) {
+    const key = (r.oid || '') + '\u0000' + (r.Period || '');
+    let list = flattenIndex.get(key);
+    if (!list) { list = []; flattenIndex.set(key, list); }
+    list.push(r);
+  }
+
+  const plan = [];
+  let matchCount = 0;
+  let unmatchedCount = 0;
+  let willChangeCount = 0;
+
+  for (const ex of extractedRows) {
+    const key = (ex.oid || '') + '\u0000' + (ex.period || '');
+    const targets = flattenIndex.get(key) || [];
+
+    if (targets.length === 0) {
+      unmatchedCount++;
+      plan.push({ ex, targets: [], status: 'nomatch' });
+      continue;
+    }
+    matchCount++;
+
+    let willChange = false;
+    for (const row of targets) {
+      const t = ex.tested   != null ? String(ex.tested)   : '';
+      const p = ex.positive != null ? String(ex.positive) : '';
+      const rt = row.Tested   != null ? String(row.Tested)   : '';
+      const rp = row.Positive != null ? String(row.Positive) : '';
+      if ((t && t !== rt) || (p && p !== rp)) { willChange = true; break; }
+    }
+
+    if (willChange) willChangeCount++;
+    plan.push({
+      ex,
+      targets,
+      status: willChange ? 'match' : 'nochange',
+    });
+  }
+
+  let emptyCount = 0;
+  for (const r of rows) {
+    const t = r.Tested   != null ? String(r.Tested)   : '';
+    const p = r.Positive != null ? String(r.Positive) : '';
+    if (t === '' || p === '') emptyCount++;
+  }
+
+  return {
+    plan,
+    summary: {
+      extractRows: extractedRows.length,
+      matchCount,
+      unmatchedCount,
+      willChangeCount,
+      emptyCount,
+    },
+  };
+}
+
+function renderLookupSummary(plan) {
+  const s = plan.summary;
+  el.lookupStatExtract.textContent   = fmt(s.extractRows);
+  el.lookupStatMatch.textContent     = fmt(s.matchCount);
+  el.lookupStatUnmatched.textContent = fmt(s.unmatchedCount);
+  el.lookupStatEmpty.textContent     = fmt(s.emptyCount);
+}
+
+function renderLookupPreview(plan) {
+  const list = plan.plan;
+
+  if (!list.length) {
+    el.lookupPreviewCard.hidden = true;
+    return;
+  }
+  el.lookupPreviewCard.hidden = false;
+
+  const shown = list.slice(0, 200);
+  let html = '';
+
+  for (let i = 0; i < shown.length; i++) {
+    const { ex, targets, status } = shown[i];
+
+    let testedCell, positiveCell;
+
+    if (targets.length > 0) {
+      const row = targets[0];
+      const tBefore = row.Tested   != null && row.Tested   !== '' ? String(row.Tested)   : '—';
+      const pBefore = row.Positive != null && row.Positive !== '' ? String(row.Positive) : '—';
+      const tAfter  = ex.tested   != null ? String(ex.tested)   : tBefore;
+      const pAfter  = ex.positive != null ? String(ex.positive) : pBefore;
+
+      testedCell = tBefore === tAfter
+        ? esc(tBefore)
+        : `<span class="before">${esc(tBefore)}</span> → <span class="after">${esc(tAfter)}</span>`;
+
+      positiveCell = pBefore === pAfter
+        ? esc(pBefore)
+        : `<span class="before">${esc(pBefore)}</span> → <span class="after">${esc(pAfter)}</span>`;
+    } else {
+      testedCell   = ex.tested   != null ? `(${esc(String(ex.tested))})`   : '—';
+      positiveCell = ex.positive != null ? `(${esc(String(ex.positive))})` : '—';
+    }
+
+    const statusLabel =
+      status === 'match'    ? '✓ match' :
+      status === 'nochange' ? '· no change' :
+                              '⚠ no flatten row';
+
+    html += `<tr class="status-${status}">`;
+    html += `<td>${i + 1}</td>`;
+    html += `<td class="oid-cell" title="Click to copy">${esc(ex.oid)}</td>`;
+    html += `<td>${esc(ex.period)}</td>`;
+    html += `<td>${testedCell}</td>`;
+    html += `<td>${positiveCell}</td>`;
+    html += `<td class="status-cell">${statusLabel}</td>`;
+    html += '</tr>';
+  }
+
+  el.lookupPreviewBody.innerHTML =
+    html || '<tr class="empty-row"><td colspan="6">No rows</td></tr>';
+
+  el.lookupPreviewInfo.textContent = list.length > shown.length
+    ? `Showing first ${fmt(shown.length)} of ${fmt(list.length)} rows — apply affects all.`
+    : '';
+}
+
+function updateLookupPanel() {
+  const hasFlatten = rows.length > 0;
+  const hasPeriod = rows.some(r => r.Period);
+  const hasExtract = extractedRows.length > 0;
+  
+  const prereqs = [];
+  if (!hasFlatten) {
+    prereqs.push({
+      kind: 'flatten',
+      msg: 'Upload a flatten JSON in the Flatten tab first.',
+    });
+  } else if (!hasPeriod) {
+    prereqs.push({
+      kind: 'period',
+      msg: 'Flatten rows have no Period — lookup can\'t match without it.',
+      hint: `Duplicate the flatten table × ${PERIODS.length} periods, then come back to this panel.`,
+    });
+  }
+  if (!hasExtract) {
+    prereqs.push({
+      kind: 'extract',
+      msg: 'Extract DHIS2 data in the Extract tab first.',
+    });
+  }
+  
+  // Not ready — show prerequisite only; hide summary + preview so nothing
+  // misleading (e.g. "no flatten row" for every row) is displayed.
+  if (prereqs.length) {
+    el.lookupPrereqCard.hidden = false;
+    el.lookupPrereqBody.innerHTML = prereqs.map(p => {
+      const hint = p.hint ?
+        `<div class="prereq-hint">${esc(p.hint)}</div>` : '';
+      const btn = p.kind === 'period' ?
+        `<button class="btn-outline" type="button" id="lookup-dup-btn" style="margin-top:8px">
+             Duplicate × ${PERIODS.length} periods
+           </button>` :
+        '';
+      return `<div class="prereq-item">⚠ ${esc(p.msg)}${hint}${btn}</div>`;
+    }).join('');
+    
+    const dupBtn = $('lookup-dup-btn');
+    if (dupBtn) dupBtn.addEventListener('click', runDuplication);
+    
+    el.lookupSummaryCard.hidden = true;
+    el.lookupPreviewCard.hidden = true;
+    return;
+  }
+  
+  // Ready — build and show the plan.
+  el.lookupPrereqCard.hidden = true;
+  el.lookupSummaryCard.hidden = false;
+  
+  const plan = buildLookupPlan();
+  renderLookupSummary(plan);
+  renderLookupPreview(plan);
+  
+  const warnings = [];
+  if (plan.summary.matchCount === 0) {
+    warnings.push(
+      'No overlap — extracted (oid, period) pairs don\'t match any flatten row. ' +
+      'Check that the extract covers the same periods as the flatten table.'
+    );
+  }
+  
+  if (warnings.length) {
+    el.lookupWarn.hidden = false;
+    el.lookupWarn.innerHTML = warnings
+      .map(w => `<div>⚠ ${esc(w)}</div>`).join('');
+  } else {
+    el.lookupWarn.hidden = true;
+  }
+  
+  el.lookupApplyBtn.disabled = plan.summary.matchCount === 0;
+}
+
+function updateLookupPanelOLD() {
+  const flattenHasPeriod = rows.some(r => r.Period);
+
+  const plan = buildLookupPlan();
+  renderLookupSummary(plan);
+  renderLookupPreview(plan);
+
+  const warnings = [];
+  if (!rows.length) warnings.push('Upload a flatten JSON in the Flatten tab first.');
+  if (!extractedRows.length) warnings.push('Extract DHIS2 data in the Extract tab first.');
+  if (rows.length && !flattenHasPeriod) {
+    warnings.push('Flatten rows have no Period. Run "Duplicate × periods" in the Flatten tab first.');
+  }
+  if (rows.length && extractedRows.length && plan.summary.matchCount === 0) {
+    warnings.push('No overlap — extracted (oid, period) pairs don\'t match any flatten row.');
+  }
+
+  if (warnings.length) {
+    el.lookupWarn.hidden = false;
+    el.lookupWarn.innerHTML = warnings.map(w => `<div>⚠ ${esc(w)}</div>`).join('');
+  } else {
+    el.lookupWarn.hidden = true;
+  }
+
+  el.lookupApplyBtn.disabled = plan.summary.matchCount === 0 || !rows.length;
+}
+   
+   
+    function applyLookupOld() {
+  if (!rows.length || !extractedRows.length) return;
+  try {
+    // Extract rows use lowercase `period` / `tested` / `positive`.
+    // lookup.mergeValues expects `oid` + `Period` (+ `Tested` / `Positive`),
+    // so adapt with toFlattenRecords() first.
+    const incoming = toFlattenRecords(extractedRows);
+    const result = mergeValues(rows, incoming); // keyFields default: ['oid', 'Period']
+    
+    applyFilter(el.search.value);
+    updateLookupPanel();
+    
+    el.lookupResult.innerHTML =
+      `✓ Matched <strong>${fmt(result.matched)}</strong> extract rows · ` +
+      `updated <strong>${fmt(result.updated)}</strong> values · ` +
+      `unmatched <strong>${fmt(result.unmatched)}</strong>`;
+  } catch (e) {
+    el.lookupResult.innerHTML =
+      `✗ <span style="color:var(--danger)">Apply failed: ${esc(e.message)}</span>`;
+  }
+}
+
+function applyLookupOld2() {
+  if (!rows.length || !extractedRows.length) return;
+  try {
+    // Snapshot Tested/Positive per (oid, Period) BEFORE merge
+    const before = new Map();
+    for (const r of rows) {
+      before.set(r.oid + '|' + r.Period, r.Tested + '|' + r.Positive);
+    }
+    
+    const incoming = toFlattenRecords(extractedRows);
+    const result = mergeValues(rows, incoming); // keyFields: ['oid','Period']
+    
+    // Count flatten rows whose Tested or Positive actually changed
+    let touched = 0;
+    for (const r of rows) {
+      const key = r.oid + '|' + r.Period;
+      const now = r.Tested + '|' + r.Positive;
+      if (before.get(key) !== now) touched++;
+    }
+    
+    applyFilter(el.search.value);
+    updateLookupPanel();
+    
+    el.lookupResult.innerHTML =
+      `✓ Matched <strong>${fmt(result.matched)}</strong> extract rows · ` +
+      `updated <strong>${fmt(touched)}</strong> flatten rows · ` +
+      `unmatched <strong>${fmt(result.unmatched)}</strong>`;
+  } catch (e) {
+    el.lookupResult.innerHTML =
+      `✗ <span style="color:var(--danger)">Apply failed: ${esc(e.message)}</span>`;
+  }
+}
+
+function applyLookup() {
+  if (!rows.length || !extractedRows.length) return;
+  try {
+    const incoming = toFlattenRecords(extractedRows);
+    const result = mergeValues(rows, incoming);
+    
+    applyFilter(el.search.value);
+    updateLookupPanel();
+    renderDownloadPanel();
+    el.lookupResult.innerHTML =
+      `✓ Matched <strong>${fmt(result.matched)}</strong> extract rows · ` +
+      `updated <strong>${fmt(result.updated)}</strong> flatten rows · ` +
+      `unmatched <strong>${fmt(result.unmatched)}</strong>`;
+  } catch (e) {
+    el.lookupResult.innerHTML =
+      `✗ <span style="color:var(--danger)">Apply failed: ${esc(e.message)}</span>`;
+  }
+}
+
+
+// ── Download panel ──────────────────────────────────────────
+function renderDownloadPanelOLD() {
+  if (!rows.length) {
+    el.dlEmptyCard.hidden = false;
+    el.dlSummaryCard.hidden = true;
+    el.dlPreviewCard.hidden = true;
+    return;
+  }
+
+  el.dlEmptyCard.hidden = true;
+  el.dlSummaryCard.hidden = false;
+  el.dlPreviewCard.hidden = false;
+
+  // Summary tiles — unique facilities, count of rows with Tested / Positive.
+  const uniqueFacilities = new Set(rows.map(r => r.oid)).size;
+  let withTested = 0, withPositive = 0;
+  for (const r of rows) {
+    if (r.Tested   != null && r.Tested   !== '') withTested++;
+    if (r.Positive != null && r.Positive !== '') withPositive++;
+  }
+  el.dlStatRows.textContent       = fmt(rows.length);
+  el.dlStatFacilities.textContent = fmt(uniqueFacilities);
+  el.dlStatTested.textContent     = fmt(withTested);
+  el.dlStatPositive.textContent   = fmt(withPositive);
+
+  // Header — same columns as the flatten preview.
+  el.dlPreviewHead.innerHTML = COLUMNS
+    .map(c => `<th scope="col">${esc(c)}</th>`)
+    .join('');
+
+  // Body — first 200 rows.
+  const shown = rows.slice(0, 200);
+  if (shown.length === 0) {
+    el.dlPreviewBody.innerHTML =
+      `<tr class="empty-row"><td colspan="${COLUMNS.length}">No rows</td></tr>`;
+  } else {
+    el.dlPreviewBody.innerHTML = shown.map(row => {
+      const cells = COLUMNS.map(col => {
+        if (col === 'oid') {
+          return `<td class="oid-cell" title="Click to copy">${esc(row.oid || '')}</td>`;
+        }
+        return `<td>${esc(row[col] || '')}</td>`;
+      }).join('');
+      return `<tr>${cells}</tr>`;
+    }).join('');
+  }
+
+  el.dlPreviewInfo.textContent = rows.length > shown.length
+    ? `Showing first ${fmt(shown.length)} of ${fmt(rows.length)} rows.`
+    : '';
+}
+
+function renderDownloadPanel() {
+  if (!rows.length) {
+    el.dlEmptyCard.hidden = false;
+    el.dlSummaryCard.hidden = true;
+    el.dlPreviewCard.hidden = true;
+    el.dlActionsCard.hidden = true;
+    return;
+  }
+
+  el.dlEmptyCard.hidden = true;
+  el.dlSummaryCard.hidden = false;
+  el.dlPreviewCard.hidden = false;
+  el.dlActionsCard.hidden = false;
+
+  const uniqueFacilities = new Set(rows.map(r => r.oid)).size;
+  let withTested = 0, withPositive = 0;
+  for (const r of rows) {
+    if (r.Tested   != null && r.Tested   !== '') withTested++;
+    if (r.Positive != null && r.Positive !== '') withPositive++;
+  }
+  el.dlStatRows.textContent       = fmt(rows.length);
+  el.dlStatFacilities.textContent = fmt(uniqueFacilities);
+  el.dlStatTested.textContent     = fmt(withTested);
+  el.dlStatPositive.textContent   = fmt(withPositive);
+
+  el.dlPreviewHead.innerHTML = COLUMNS
+    .map(c => `<th scope="col">${esc(c)}</th>`)
+    .join('');
+
+  // Sort: valued rows first, then natural (oid, Period) order.
+  const hasValue = (r) =>
+    (r.Tested   != null && r.Tested   !== '') ||
+    (r.Positive != null && r.Positive !== '');
+
+  const sorted = [...rows].sort((a, b) => {
+    const av = hasValue(a) ? 0 : 1;
+    const bv = hasValue(b) ? 0 : 1;
+    if (av !== bv) return av - bv;
+    if ((a.oid || '') !== (b.oid || '')) return (a.oid || '') < (b.oid || '') ? -1 : 1;
+    if ((a.Period || '') !== (b.Period || '')) return (a.Period || '') < (b.Period || '') ? -1 : 1;
+    return 0;
+  });
+
+  // Pagination — clamp dlPage to [0, totalPages-1].
+  const total      = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / DL_PAGE_SIZE));
+  if (dlPage >= totalPages) dlPage = totalPages - 1;
+  if (dlPage < 0)           dlPage = 0;
+
+  const start = dlPage * DL_PAGE_SIZE;
+  const end   = Math.min(start + DL_PAGE_SIZE, total);
+  const slice = sorted.slice(start, end);
+
+  if (slice.length === 0) {
+    el.dlPreviewBody.innerHTML =
+      `<tr class="empty-row"><td colspan="${COLUMNS.length}">No rows</td></tr>`;
+  } else {
+    el.dlPreviewBody.innerHTML = slice.map(row => {
+      const cells = COLUMNS.map(col => {
+        if (col === 'oid') {
+          return `<td class="oid-cell" title="Click to copy">${esc(row.oid || '')}</td>`;
+        }
+        return `<td>${esc(row[col] || '')}</td>`;
+      }).join('');
+      return `<tr>${cells}</tr>`;
+    }).join('');
+  }
+
+  el.dlPageInfo.textContent = total === 0
+    ? 'No rows'
+    : `${fmt(start + 1)}–${fmt(end)} of ${fmt(total)}`;
+  el.dlPrev.disabled = dlPage === 0;
+  el.dlNext.disabled = dlPage >= totalPages - 1;
+
+  el.dlPreviewInfo.textContent = total > 0
+    ? `Rows with Tested/Positive shown first.`
+    : '';
+}
+
+    // ── Wire: file input (flatten) ──────────────────────────────
+    el.file.addEventListener('change', () => {
+      const f = el.file.files?.[0];
+      if (f) {
+        handleFile(f).finally(() => { el.file.value = ''; });
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) =>
+      el.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add('dragover');
+      })
+    );
+    ['dragleave', 'drop'].forEach((ev) =>
+      el.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove('dragover');
+      })
+    );
+    el.dropzone.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleFile(f);
+    });
+
+    // ── Wire: file input (extract) ──────────────────────────────
+    el.extractFile.addEventListener('change', () => {
+      const f = el.extractFile.files?.[0];
+      if (f) {
+        handleExtractFile(f).finally(() => { el.extractFile.value = ''; });
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) =>
+      el.extractDropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        el.extractDropzone.classList.add('dragover');
+      })
+    );
+    ['dragleave', 'drop'].forEach((ev) =>
+      el.extractDropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        el.extractDropzone.classList.remove('dragover');
+      })
+    );
+    el.extractDropzone.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleExtractFile(f);
+    });
+
+    // ── Wire: extract downloads ─────────────────────────────────
+    el.extractDlJson.addEventListener('click',  () => doExtractDownload('json'));
+    el.extractDlCsv.addEventListener('click',   () => doExtractDownload('csv'));
+    el.extractDlExcel.addEventListener('click', () => doExtractDownload('excel'));
+
+    // ── Wire: lookup apply ──────────────────────────────────────
+    el.lookupApplyBtn.addEventListener('click', applyLookup);
+
+    // ── Wire: search ────────────────────────────────────────────
+    el.search.addEventListener('input', () => applyFilter(el.search.value));
+
+    // ── Wire: pagination ────────────────────────────────────────
+    el.prev.addEventListener('click', () => {
+      if (page > 0) { page--; renderTable(); }
+    });
+    el.next.addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (page < totalPages - 1) { page++; renderTable(); }
+    });
+    
+    el.dlPrev.addEventListener('click', () => {
+  if (dlPage > 0) { dlPage--; renderDownloadPanel(); }
+});
+el.dlNext.addEventListener('click', () => {
+  const totalPages = Math.max(1, Math.ceil(rows.length / DL_PAGE_SIZE));
+  if (dlPage < totalPages - 1) { dlPage++; renderDownloadPanel(); }
+});
+
+    // ── Wire: modals ────────────────────────────────────────────
+    el.ownershipBtn.addEventListener('click', () => {
+      if (!rows.length) return;
+      ownershipModal.open(uniqueRows(rows));
+    });
+
+    el.typeBtn.addEventListener('click', () => {
+      if (!rows.length) return;
+      typeModal.open(uniqueRows(rows));
+    });
+
+    // ── Wire: duplicate ─────────────────────────────────────────
+    function runDuplication() {
+  if (!rows.length) return;
+  try {
+    rows = duplicateForPeriods(rows);
+    renderStats();
+    renderDuplicateCard();
+    applyFilter(el.search.value);
+    el.downloadLabel.textContent =
+      `Download facilities.csv (${fmt(rows.length)} rows)`;
+    updateLookupPanel();
+    renderDownloadPanel();
+  } catch (e) {
+    el.error.textContent = e.message;
+  }
+}
+el.duplicateBtn.addEventListener('click', runDuplication);
+
+    // ── Wire: oid click-to-copy ─────────────────────────────────
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('.oid-cell, .l4-oid');
+      if (!target) return;
+      const text = target.dataset.oid || target.textContent;
+      if (!text) return;
+      navigator.clipboard?.writeText(text).then(() => {
+        target.classList.add('copied');
+        setTimeout(() => target.classList.remove('copied'), 800);
+      }).catch(() => {/* clipboard blocked — silent */});
+    });
+
+    // ── Wire: download ──────────────────────────────────────────
+    el.download.addEventListener('click', () => {
+      if (!rows.length) return;
+      downloadCsv(rows, 'facilities.csv');
+    });
+    
+    function doDownload(format) {
+  if (!rows.length) return;
+  downloadLast(rows, {
+    format,
+    filename: 'facilities',
+    columns: COLUMNS,
+    sheetName: 'Facilities',
+  }).then(() => {
+    const ext = format === 'json' ? 'json' : format === 'csv' ? 'csv' : 'xlsx';
+    el.dlDownloadInfo.textContent = `Downloaded facilities.${ext} (${fmt(rows.length)} rows)`;
+  }).catch((e) => {
+    el.dlDownloadInfo.textContent = 'Download failed: ' + e.message;
+  });
+}
+
+el.dlJson.addEventListener('click', () => doDownload('json'));
+el.dlCsv.addEventListener('click', () => doDownload('csv'));
+el.dlExcel.addEventListener('click', () => doDownload('excel'));
+
+
+    // Initial lookup state
+    updateLookupPanel();
+    renderDownloadPanel();
+  </script>
+</body>
+</html>
