@@ -504,8 +504,6 @@ workbook.views = [{
   visibility: 'visible',
 }];
 
-// ── Write workbook ──────────────────────────────────────────────
-const buffer = await workbook.xlsx.writeBuffer();
 
   // ── Write workbook ──────────────────────────────────────────────
   const buffer = await workbook.xlsx.writeBuffer();
