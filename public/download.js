@@ -151,7 +151,8 @@ export async function downloadExcel(
     );
   }
 
-  const cols = Array.isArray(columns) && columns.length ? columns : DEFAULT_COLUMNS;
+  // const cols = Array.isArray(columns) && columns.length ? columns : DEFAULT_COLUMNS;
+  const cols = DEFAULT_COLUMNS;
   const fname = filename.toLowerCase().endsWith('.xlsx') ? filename : filename + '.xlsx';
   const ExcelJS = window.ExcelJS;
   const prepared = prepareRows(rows, cols);
